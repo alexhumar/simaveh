@@ -173,7 +173,15 @@ namespace SiMaVeh.Api.Test
             Assert.Equal(HttpStatusCode.BadRequest, incorrecta.StatusCode);
 
             var ok = await cliente.PostAsJsonAsync("/auth/cambiar-password", new { passwordActual = "admin", passwordNueva = "nueva1234" }, Ct);
-            Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+            var respuesta = await Json(ok);
+            Assert.False(respuesta.GetProperty("cuenta").GetProperty("debeCambiarPassword").GetBoolean());
+
+            //El cambio renueva el security stamp: el token anterior deja de valer y el devuelto sirve.
+            Assert.Equal(HttpStatusCode.Unauthorized, (await cliente.GetAsync("/auth/me", Ct)).StatusCode);
+            var renovado = host.GetTestClient();
+            renovado.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", respuesta.GetProperty("token").GetString());
+            Assert.Equal(HttpStatusCode.OK, (await renovado.GetAsync("/auth/me", Ct)).StatusCode);
 
             Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(host.GetTestClient(), "admin", "admin")).StatusCode);
             var login = await LoginAsync(host.GetTestClient(), "admin", "nueva1234");
@@ -188,7 +196,7 @@ namespace SiMaVeh.Api.Test
         public async Task Cuentas_ParaUnUsuario_403()
         {
             using var host = await HostInicializadoAsync();
-            var cliente = host.ClienteCon(Roles.Usuario);
+            var cliente = await host.ClienteConAsync(Roles.Usuario);
 
             Assert.Equal(HttpStatusCode.Forbidden, (await cliente.GetAsync("/auth/cuentas", Ct)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden,

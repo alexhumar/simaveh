@@ -1,27 +1,21 @@
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.DataAccess.Model.Identidad;
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
-using System.Text;
 
 namespace SiMaVeh.Api.Seguridad
 {
     /// <summary>
     /// Emite los tokens JWT de acceso.
     /// </summary>
-    public class GeneradorToken(IOptions<OpcionesJwt> opciones, TimeProvider reloj) : IGeneradorToken
+    public class GeneradorToken(IOptions<OpcionesJwt> opciones, IProveedorClaveFirma claveFirma, TimeProvider reloj) : IGeneradorToken
     {
-        /// <summary>
-        /// Claim con el Id del Usuario del dominio vinculado a la cuenta.
-        /// </summary>
-        public const string ClaimUsuarioId = "usuario_id";
-
         private readonly OpcionesJwt opciones = opciones.Value;
-        private readonly TimeProvider reloj = reloj;
 
         /// <inheritdoc/>
         public TokenEmitido Generar(Cuenta cuenta, IEnumerable<string> roles)
@@ -41,11 +35,15 @@ namespace SiMaVeh.Api.Seguridad
             }
             if (cuenta.UsuarioId is long usuarioId)
             {
-                claims.Add(new(ClaimUsuarioId, usuarioId.ToString()));
+                claims.Add(new(ClaimsSeguridad.UsuarioId, usuarioId.ToString()));
+            }
+            if (!string.IsNullOrEmpty(cuenta.SecurityStamp))
+            {
+                claims.Add(new(ClaimsSeguridad.SelloSeguridad, cuenta.SecurityStamp));
             }
             foreach (var rol in roles)
             {
-                claims.Add(new(ConfiguracionSeguridad.ClaimRol, rol));
+                claims.Add(new(ClaimsSeguridad.Rol, rol));
             }
 
             var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
@@ -56,15 +54,10 @@ namespace SiMaVeh.Api.Seguridad
                 IssuedAt = ahora.UtcDateTime,
                 NotBefore = ahora.UtcDateTime,
                 Expires = expira.UtcDateTime,
-                SigningCredentials = new SigningCredentials(ClaveDeFirma(opciones), SecurityAlgorithms.HmacSha256)
+                SigningCredentials = new SigningCredentials(claveFirma.Clave, SecurityAlgorithms.HmacSha256)
             });
 
             return new TokenEmitido(token, expira);
         }
-
-        /// <summary>
-        /// Clave simetrica a partir de la configuracion.
-        /// </summary>
-        public static SymmetricSecurityKey ClaveDeFirma(OpcionesJwt opciones) => new(Encoding.UTF8.GetBytes(opciones.Clave));
     }
 }

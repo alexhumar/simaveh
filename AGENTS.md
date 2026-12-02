@@ -26,13 +26,13 @@ dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage" 
 - xUnit v3 con el paquete `xunit.v3.mtp-off`: corre sobre VSTest (`dotnet test` clásico + coverlet.collector), compatible con el SDK 8 y el 10. No cambiarlo por `xunit.v3` sin optar por Microsoft Testing Platform: con el SDK 10, `dotnet test` falla.
 - `SiMaVeh.Domain.Test`: lógica de negocio. `Helpers/Crear` es la fábrica de entidades válidas. Las relaciones bidireccionales heredan de `RelacionBidireccionalTests<TPadre, THijo>`, que es una base genérica con todos los casos; las unidireccionales, la igualdad, los `ToString` y los validadores son theories con un diccionario de casos indexado por nombre. Hay tests de integridad de los fixtures de seed (`Fixtures/FixturesTests`) y de autodescubrimiento en el `DomainRegistry`.
 - `SiMaVeh.DataAccess.Test`: `Helpers/BaseDatosEnMemoria` usa EF InMemory con el contenedor real; `EnNuevoScope` verifica que los cambios quedaron persistidos. `Helpers/ModeloMySql` construye el modelo con Pomelo sin conectarse (modelo de diseño, que incluye los datos de seed) para verificar tablas, claves y seed.
-- `SiMaVeh.Api.Test`: tests de la capa Api. Para pruebas HTTP se usa un host en memoria (TestServer) con la misma configuración de MVC/OData que `Startup`, sin base de datos (ver `VersionTests`). Ese host necesita registrar como application part el ensamblado de Microsoft.AspNetCore.OData para que `$metadata` responda.
+- `SiMaVeh.Api.Test`: tests de la capa Api. Para pruebas HTTP se usa un host en memoria (TestServer) con la misma configuración de MVC/OData que `Startup`, sin base de datos (ver `VersionTests` y `Helpers/HostDePrueba`). Ese host necesita registrar como application part el ensamblado de Microsoft.AspNetCore.OData para que `$metadata` responda.
 - Los defectos conocidos del código o de los datos se documentan como `[Fact(Skip = "BUG: ...")]`, con el comportamiento correcto como aserción. Al corregir un defecto, quitar el `Skip` del test correspondiente.
 
 ### Base de datos / migraciones
 
 - Requiere MySQL/MariaDB con una base de datos llamada `simaveh`. El connection string es `ConnectionStrings:DefaultConnection` en [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json). Proveedor: Pomelo, con `ServerVersion.AutoDetect`, por lo que se necesita una BD accesible incluso al arrancar.
-- Al iniciar, `Startup.Configure` llama a `Database.Migrate()`, así que las migraciones pendientes (incluidos los datos de seed) se aplican automáticamente.
+- Al iniciar, el servicio `Inicializacion/InicializadorBaseDatos` (un `IHostedService`, que corre antes de atender pedidos) aplica las migraciones pendientes del dominio (incluidos los datos de seed) y las de Identity, y crea los roles y el administrador inicial.
 - Las migraciones están en `SiMaVeh.DataAcces/Migrations`. Según [Documentation/Migrations/Migrations.txt](Documentation/Migrations/Migrations.txt) (Package Manager Console, proyecto predeterminado = SiMaVeh.DataAccess):
   - `Add-Migration <nombre> -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations`
   - Revertir: `Update-Database <migracion_anterior>` y luego `Remove-Migration`
@@ -48,6 +48,16 @@ Tres proyectos: **Api → DataAccess → Domain** (Api también referencia a Dom
 
 ### Inyección de dependencias
 Lamar reemplaza al contenedor por defecto (`UseLamar()` en Program.cs). Cada proyecto tiene un `ServiceRegistry` (`ApiRegistry`, `DataAccessRegistry`, `DomainRegistry`) y cada uno usa `Scan(... WithDefaultConventions())`, de modo que `IFoo` → `Foo` se resuelve automáticamente. Además, varias familias de tipos se descubren por escaneo y no requieren registro manual: los validadores (`AddValidatorsFromAssemblyContaining` en DomainRegistry), los `IEnumParser<T>`, los seeders (`IAplicadorSeed`) y los configuradores del contexto (`IConfiguradorContext`). `IRepository<,>` está registrado como genérico abierto en DataAccessRegistry. Solo hay que registrar explícitamente lo que no encaje en ninguno de estos mecanismos.
+
+**Diseño de clases**: priorizar clases inyectables (con interfaz en `Interfaces/`) sobre miembros `static`. Los `static` se reservan para constantes, extension methods de composición y helpers privados puros. Ver el skill `diseno-clases-csharp`.
+
+## Skills
+
+Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, compartidos con cualquier agente. En `.claude/skills/<nombre>/SKILL.md` hay solo un puntero con el mismo frontmatter, para que Claude Code los descubra. Se editan en `.agents/`.
+
+| Skill | Cuándo |
+| --- | --- |
+| `diseno-clases-csharp` | Al crear, modificar o revisar clases, servicios, helpers, validaciones, opciones o controllers C#: inyectables vs `static`, options pattern, un tipo por archivo, constantes, tests. |
 
 ### Domain (`SiMaVeh.Domain`)
 - Todas las entidades derivan de `DomainMember<TId>` (mayormente `long`; `Moneda`, `UbicacionPieza` y `EquipamientoAirbags` usan claves `string`). Todas las propiedades son `virtual` porque están habilitados los proxies de lazy loading de EF.
@@ -82,12 +92,22 @@ Lamar reemplaza al contenedor por defecto (`UseLamar()` en Program.cs). Cada pro
 - **Cuentas**: ASP.NET Identity con `Cuenta : IdentityUser<long>` (`DataAcces/Model/Identidad`), que tiene `UsuarioId` (vínculo opcional y único con el `Usuario` del dominio) y `DebeCambiarPassword`. Usa su propio contexto, `SiMaVehIdentidadContext`, contra la misma base, con migraciones en `SiMaVeh.DataAcces/MigrationsIdentidad` y tabla de historial `__EFMigrationsHistoryIdentidad`. No toca el snapshot del dominio. Para crear una migración de Identity:
   `dotnet tool run dotnet-ef migrations add <nombre> --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehIdentidadContext -o MigrationsIdentidad`
   `dotnet-ef` es una herramienta local (`dotnet-tools.json`, se instala con `dotnet tool restore`). `SiMaVeh.Api` referencia `Microsoft.EntityFrameworkCore.Design` (solo en diseño) para que funcione.
-- **Roles**: `Administrador` y `Usuario` (`Api/Constants/Roles`). Al iniciar, `InicializadorIdentidad` crea los roles y, si no hay ningún administrador, la cuenta **`admin` / `admin`**. Esa cuenta se crea sin pasar por la política de contraseñas, queda con `DebeCambiarPassword` y deja un warning en el log mientras conserve esa contraseña. Se puede cambiar con `AdministradorInicial:Usuario/Password`.
+- **Roles**: `Administrador` y `Usuario` (`Api/Constants/Roles`). Al iniciar, `InicializadorIdentidad` (lo invoca `InicializadorBaseDatos`) crea los roles y, si no hay ningún administrador, la cuenta **`admin` / `admin`**. Esa cuenta se crea sin pasar por la política de contraseñas, queda con `DebeCambiarPassword` y deja un warning en el log mientras conserve esa contraseña. Se puede cambiar con `AdministradorInicial:Usuario/Password`.
 - **Política de contraseñas** para el resto de las cuentas: al menos 8 caracteres, con un número y una minúscula. Bloqueo de 5 minutos tras 5 intentos fallidos. Los mensajes de Identity están en español (`DescriptorErroresIdentidad`).
-- **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email` y `role`, más `usuario_id` cuando la cuenta está vinculada. Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (480) y `Jwt:Clave`:
+- **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email`, `role` y `sello` (el security stamp de la cuenta), más `usuario_id` cuando la cuenta está vinculada (nombres en `Constants/ClaimsSeguridad`). Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (480) y `Jwt:Clave` (`OpcionesJwt`):
   - `Jwt:Clave` es secreta y tiene que tener al menos 32 caracteres: va en user-secrets (`dotnet user-secrets set Jwt:Clave "<clave>" --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
-  - Sin clave, en Development se genera una al vuelo (los tokens dejan de valer al reiniciar). En otros entornos la API no arranca.
-- **Endpoints** (fuera del prefijo OData):
+  - `ValidadorOpcionesJwt` la valida **al iniciar** (`ValidateOnStart`): sin clave, o con una clave corta, la API no arranca. En Development, si falta, `ConfiguradorOpcionesJwt` genera una efímera (los tokens dejan de valer al reiniciar).
+  - La validación del token la configura `ConfiguradorJwtBearer`, con la clave de `IProveedorClaveFirma`, la misma que usa el generador.
+- **Vigencia de la sesión (security stamp)**:
+  - Después de validar firma y vencimiento, `EventosJwtBearer` consulta `IValidadorSesion`, que compara el `sello` del token con el security stamp de la cuenta. El stamp vigente queda en `IMemoryCache` unos 30 segundos.
+  - Si la cuenta se borró, se bloqueó, cambió de rol o de persona vinculada, o le cambiaron la contraseña, el stamp cambió y el token deja de valer **al instante**: `ServicioCuentas` y `ServicioSesion` invalidan la caché. Cambiar solo el email no corta la sesión.
+  - `POST /auth/cambiar-password` responde 200 con un **token nuevo** (`RespuestaLogin`), porque el cambio invalida el anterior.
+- **Servicios**: la lógica está en `IServicioSesion` (login, cuenta actual, cambio de contraseña) e `IServicioCuentas` (administración y sus reglas), que devuelven `ResultadoOperacion` / `ResultadoOperacion<T>` (`Utils/`).
+  - Los controllers (`AuthController`, `CuentasController`) heredan de `ControllerConResultados` y solo traducen ese resultado a HTTP.
+  - `ICuentaActual` da la cuenta del pedido según los claims.
+  - Modificar una cuenta (datos, roles y stamp) es **atómico**: va en una transacción del `SiMaVehIdentidadContext`, envuelta en `CreateExecutionStrategy().ExecuteAsync`, como exige `EnableRetryOnFailure`.
+- **Registro**: `Extensions/ServiceCollectionSeguridadExtension.AgregarSeguridad` (Identity, JWT, opciones, servicios) y `Extensions/MvcOptionsSeguridadExtension.AgregarFiltrosSeguridad`. Los servicios de seguridad se registran ahí explícitamente porque el host de tests no usa Lamar.
+- **Endpoints** (fuera del prefijo OData; rutas en `UriConstants.Auth*`, mensajes en `Constants/MensajesSeguridad`):
   - `POST /auth/login` (anónimo), `GET /auth/me` y `POST /auth/cambiar-password`.
   - `/auth/cuentas` (solo Administrador): listar, crear, modificar (rol, bloqueo, email, Usuario vinculado), restablecer contraseña y borrar. No permite borrar la cuenta propia ni dejar el sistema sin administradores activos.
   - Los errores se devuelven como lista de mensajes (400), igual que la validación de entidades.
@@ -95,13 +115,16 @@ Lamar reemplaza al contenedor por defecto (`UseLamar()` en Program.cs). Cada pro
   - La política por defecto (fallback) exige una cuenta autenticada en todo, `$metadata` incluido.
   - Solo son anónimos (`[AllowAnonymous]`) el login, `/version` y el contrato (`/openapi.*`, Swagger UI).
   - La **matriz de acceso** está en `Seguridad/PoliticaAccesoEntidades`. Lectura: cualquier cuenta. Escritura (POST, PUT, PATCH, DELETE y `$ref`): `Automoviles`, `ServiciosReparadores`, `Mantenimientos`, `Telefonos` y `Usuarios` también para el rol Usuario; todo lo demás, solo Administrador. Un entity set que no figure queda solo para Administrador.
-  - La matriz la aplica el filtro global `FiltroAccesoEntidades`, que toma el entity set del nombre del controller; no hace falta decorar los controllers.
+  - La matriz la aplica el filtro global `FiltroAccesoEntidades`, que toma el entity set de la **ruta OData** del pedido (el primer segmento: `Paises`, `Marcas(1)/Categorias/$ref`); no hace falta decorar los controllers. Una escritura OData sin entity set reconocible queda solo para Administrador; los pedidos que no son OData no pasan por el filtro.
   - **Pendiente (etapa 2)**: hoy un Usuario puede escribir cualquier registro de esas entidades, no solo los propios. Falta filtrar por dueño.
-- **Contrato**: esquema `bearer`; cada operación protegida declara `security` y su 401. Las de escritura declaran además un 403 y la extensión `x-simaveh-roles`, con los roles de la matriz. El front deriva sus permisos de esa extensión. Las rutas de `/auth` se describen a mano en `Contrato/ContratoAutenticacion`; `ContratoSeguridadTests` verifica que coincidan con los controllers.
+- **Contrato**: esquema `bearer`; cada operación protegida declara `security` y su 401. Las de escritura declaran además un 403 y la extensión `x-simaveh-roles` (`Constants/ExtensionesContrato`), con los roles de la matriz. El front deriva sus permisos de esa extensión.
+  - `IDescriptorSeguridadContrato` agrega esa seguridad a las operaciones; `IDescriptorContratoAutenticacion` describe a mano las rutas de `/auth`.
+  - Los dos son singletons inyectados en `GeneradorContratoOpenApi` y registrados en `ApiRegistry`.
+  - `ContratoSeguridadTests` verifica que las rutas descritas coincidan con los controllers.
 - **Tests**:
-  - `HostDePrueba` aplica la misma configuración de seguridad que `Startup` (`AgregarSeguridad`, `AgregarFiltrosSeguridad`), con Identity en EF InMemory.
-  - `ClienteCon(roles)` da un cliente con token. `InicializarIdentidadAsync()` reproduce la inicialización.
-  - `SeguridadTests`, `CuentasTests` y `ContratoSeguridadTests` cubren autenticación, matriz, cuentas y contrato.
+  - `HostDePrueba` aplica la misma configuración de seguridad que `Startup` (`AgregarSeguridad`, `AgregarFiltrosSeguridad`), con Identity en EF InMemory (transacciones ignoradas). Acepta configuración y entorno, para probar la validación al iniciar.
+  - `ClienteConAsync(roles)` / `TokenAsync(roles)` crean una **cuenta real** con esos roles y devuelven un cliente o un token para ella. Tiene que ser real porque la API rechaza los tokens de cuentas inexistentes. `InicializarIdentidadAsync()` reproduce la inicialización.
+  - `SeguridadTests` (autenticación, opciones, matriz y filtro), `SesionTests` (security stamp, modificación atómica), `CuentasTests` y `ContratoSeguridadTests`.
 
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.

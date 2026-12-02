@@ -10,8 +10,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Extensions;
+using SiMaVeh.Api.Inicializacion;
 using SiMaVeh.Api.Model;
-using SiMaVeh.Api.Seguridad;
 using SiMaVeh.DataAccess;
 using SiMaVeh.DataAccess.Model;
 using SiMaVeh.DataAccess.Model.Identidad;
@@ -24,11 +24,9 @@ namespace SiMaVeh.Api
     /// Constructor
     /// </summary>
     /// <param name="configuration"></param>
-    /// <param name="entorno"></param>
-    public class Startup(IConfiguration configuration, IWebHostEnvironment entorno)
+    public class Startup(IConfiguration configuration)
     {
         private readonly IConfiguration configuration = configuration;
-        private readonly IWebHostEnvironment entorno = entorno;
         private readonly SiMaVehODataModelBuilder odataModelBuilder = new(new EntityTypeGetter());
 
         /// <summary>
@@ -39,7 +37,7 @@ namespace SiMaVeh.Api
         {
             //El modelo EDM se construye una sola vez y se comparte entre el ruteo OData y el resto de la aplicacion (ej: UriParser).
             var edmModel = odataModelBuilder.GetEdmModel();
-            services.AddSingleton<IEdmModel>(edmModel);
+            services.AddSingleton(edmModel);
 
             var connection = configuration.GetConnectionString("DefaultConnection");
             var serverVersion = ServerVersion.AutoDetect(connection);
@@ -64,7 +62,10 @@ namespace SiMaVeh.Api
                               .MigrationsAssembly(typeof(SiMaVehIdentidadContext).Assembly.FullName)
                               .MigrationsHistoryTable(SiMaVehIdentidadContext.TablaHistorialMigraciones)));
 
-            services.AgregarSeguridad(configuration, entorno);
+            services.AgregarSeguridad(configuration);
+
+            //Migraciones (dominio e Identity) y administrador inicial, antes de atender pedidos.
+            services.AddHostedService<InicializadorBaseDatos>();
 
             services.AddControllers(mvcOptions =>
             {
@@ -117,16 +118,6 @@ namespace SiMaVeh.Api
             {
                 endpoints.MapControllers();
             });
-
-            //Esto es para que se actualice la BD mediante migrations cuando arranca la Api. No es lo ideal,
-            //pero como no es un modelo grande, esta bien.
-            using var scope = app.ApplicationServices.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            var siMaVehContext = scope.ServiceProvider.GetService<SiMaVehContext>();
-            siMaVehContext.Database.Migrate();
-
-            //Cuentas: migraciones de Identity, roles y administrador inicial (si no hay ninguno).
-            scope.ServiceProvider.GetRequiredService<SiMaVehIdentidadContext>().Database.Migrate();
-            scope.ServiceProvider.GetRequiredService<InicializadorIdentidad>().InicializarAsync().GetAwaiter().GetResult();
         }
     }
 }

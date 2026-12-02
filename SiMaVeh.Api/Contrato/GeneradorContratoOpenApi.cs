@@ -41,12 +41,6 @@ namespace SiMaVeh.Api.Contrato
         private const string ParametroNavegacion = "navigationProperty";
         private const string ClaveRelacionada = "IdRelacionado";
         private const string TagMetadata = "Metadata";
-        private const string EsquemaSeguridad = "bearer";
-
-        /// <summary>
-        /// Extension con los roles que pueden ejecutar una operacion de escritura (o de administracion).
-        /// </summary>
-        public const string ExtensionRoles = "x-simaveh-roles";
 
         private static readonly string Prefijo = UriConstants.PrefijoRutaOData;
         private static readonly string[] OpcionesDeConsulta = ["top", "skip", "count", "filter", "search"];
@@ -55,6 +49,8 @@ namespace SiMaVeh.Api.Contrato
         private readonly IActionDescriptorCollectionProvider acciones;
         private readonly IInformacionVersion informacionVersion;
         private readonly IPoliticaAccesoEntidades politicaAcceso;
+        private readonly IDescriptorSeguridadContrato seguridad;
+        private readonly IDescriptorContratoAutenticacion autenticacion;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -65,14 +61,18 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="edmModel"></param>
         /// <param name="acciones"></param>
         /// <param name="informacionVersion"></param>
-        /// <param name="politicaAcceso"></param>
+        /// <param name="politicaAcceso">Roles con escritura por entity set (x-simaveh-roles).</param>
+        /// <param name="seguridad">Esquema bearer, 401 y 403 en las operaciones.</param>
+        /// <param name="autenticacion">Operaciones de /auth, que no salen del modelo EDM.</param>
         public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
-            IPoliticaAccesoEntidades politicaAcceso)
+            IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion)
         {
             this.edmModel = edmModel;
             this.acciones = acciones;
             this.informacionVersion = informacionVersion;
             this.politicaAcceso = politicaAcceso;
+            this.seguridad = seguridad;
+            this.autenticacion = autenticacion;
             documento = new(Generar);
             json = new(() => Documento.SerializeAsJson(OpenApiSpecVersion.OpenApi3_0));
             yaml = new(() => Documento.SerializeAsYaml(OpenApiSpecVersion.OpenApi3_0));
@@ -164,7 +164,8 @@ namespace SiMaVeh.Api.Contrato
             }
 
             AgregarVersion(resultado);
-            ContratoAutenticacion.Agregar(resultado);
+            seguridad.AgregarEsquema(resultado);
+            autenticacion.Agregar(resultado);
 
             return resultado;
         }
@@ -466,52 +467,12 @@ namespace SiMaVeh.Api.Contrato
         /// </summary>
         private void AplicarSeguridad(OpenApiOperation operacion, RutaAnalizada ruta, OperationType metodo)
         {
-            RequiereAutenticacion(operacion);
+            seguridad.RequiereAutenticacion(operacion);
 
             if (ruta.Conjunto != null && metodo is OperationType.Post or OperationType.Put or OperationType.Patch or OperationType.Delete)
             {
-                RequiereRoles(operacion, politicaAcceso.RolesConEscritura(ruta.Conjunto.Name));
+                seguridad.RequiereRoles(operacion, politicaAcceso.RolesConEscritura(ruta.Conjunto.Name));
             }
-        }
-
-        /// <summary>
-        /// Declara el esquema bearer y la respuesta 401 en la operacion.
-        /// </summary>
-        internal static void RequiereAutenticacion(OpenApiOperation operacion)
-        {
-            operacion.Security =
-            [
-                new OpenApiSecurityRequirement
-                {
-                    [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = EsquemaSeguridad } }] = []
-                }
-            ];
-            operacion.Responses["401"] = new OpenApiResponse { Description = "Falta el token o no es valido (sesion vencida)." };
-        }
-
-        /// <summary>
-        /// Declara los roles que pueden ejecutar la operacion (extension x-simaveh-roles) y la respuesta 403.
-        /// </summary>
-        internal static void RequiereRoles(OpenApiOperation operacion, IEnumerable<string> roles)
-        {
-            var lista = new OpenApiArray();
-            lista.AddRange(roles.Select(r => new OpenApiString(r)));
-            operacion.Extensions[ExtensionRoles] = lista;
-            operacion.Responses["403"] = new OpenApiResponse { Description = "La cuenta no tiene un rol habilitado para esta operacion." };
-        }
-
-        /// <summary>
-        /// Esquema de seguridad bearer (JWT).
-        /// </summary>
-        internal static void AgregarEsquemaSeguridad(OpenApiDocument documento)
-        {
-            documento.Components.SecuritySchemes[EsquemaSeguridad] = new OpenApiSecurityScheme
-            {
-                Type = SecuritySchemeType.Http,
-                Scheme = "bearer",
-                BearerFormat = "JWT",
-                Description = "Token obtenido con POST /auth/login."
-            };
         }
 
         private static void QuitarParametros(OpenApiOperation operacion, Func<string, bool> criterio)

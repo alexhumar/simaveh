@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace SiMaVeh.Api.Constants
 {
     /// <summary>
@@ -16,8 +18,8 @@ namespace SiMaVeh.Api.Constants
         public const string Usuario = "Usuario";
 
         /// <summary>
-        /// Todos los roles existentes.
+        /// Todos los roles existentes (de solo lectura).
         /// </summary>
-        public static readonly string[] Todos = [Administrador, Usuario];
+        public static IReadOnlyList<string> Todos { get; } = [Administrador, Usuario];
     }
 }

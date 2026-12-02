@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -40,16 +42,29 @@ namespace SiMaVeh.Api.Test.Helpers
         /// </summary>
         public const string ClaveJwt = "clave-de-prueba-para-los-tokens-jwt-de-simaveh";
 
-        public static async Task<IHost> CrearAsync()
+        /// <summary>
+        /// Crea e inicia el host.
+        /// </summary>
+        /// <param name="configuracion">Valores de configuracion adicionales o que reemplazan a los de prueba (null borra la clave).</param>
+        /// <param name="entorno">Entorno del host (por defecto Production, como el HostBuilder).</param>
+        public static async Task<IHost> CrearAsync(IDictionary<string, string> configuracion = null, string entorno = null)
         {
             var edmModel = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
             var baseIdentidad = $"identidad-{Guid.NewGuid()}";
+            var valores = new Dictionary<string, string> { [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = ClaveJwt };
+            foreach (var (clave, valor) in configuracion ?? new Dictionary<string, string>())
+            {
+                valores[clave] = valor;
+            }
 
-            return await new HostBuilder()
-                .ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string>
-                {
-                    [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = ClaveJwt
-                }))
+            var builder = new HostBuilder();
+            if (entorno != null)
+            {
+                builder.UseEnvironment(entorno);
+            }
+
+            return await builder
+                .ConfigureAppConfiguration(c => c.AddInMemoryCollection(valores))
                 .ConfigureWebHost(web => web
                     .UseTestServer()
                     .ConfigureServices((contexto, services) =>
@@ -57,9 +72,14 @@ namespace SiMaVeh.Api.Test.Helpers
                         services.AddSingleton<IEdmModel>(edmModel);
                         services.AddSingleton<IInformacionVersion, InformacionVersion>();
                         services.AddSingleton<IGeneradorContratoOpenApi, GeneradorContratoOpenApi>();
+                        services.AddSingleton<IDescriptorSeguridadContrato, DescriptorSeguridadContrato>();
+                        services.AddSingleton<IDescriptorContratoAutenticacion, DescriptorContratoAutenticacion>();
                         services.AddSingleton<IRepository<Usuario, long>, UsuariosDePrueba>();
-                        services.AddDbContext<SiMaVehIdentidadContext>(o => o.UseInMemoryDatabase(baseIdentidad));
-                        services.AgregarSeguridad(contexto.Configuration, contexto.HostingEnvironment);
+                        //InMemory no tiene transacciones: se ignoran (ServicioCuentas usa una al modificar cuentas).
+                        services.AddDbContext<SiMaVehIdentidadContext>(o => o
+                            .UseInMemoryDatabase(baseIdentidad)
+                            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+                        services.AgregarSeguridad(contexto.Configuration);
                         services.AddControllers(o =>
                             {
                                 o.EnableEndpointRouting = false;
@@ -82,32 +102,40 @@ namespace SiMaVeh.Api.Test.Helpers
         }
 
         /// <summary>
-        /// Ejecuta la inicializacion de Identity (roles y administrador inicial), como Startup.
+        /// Ejecuta la inicializacion de Identity (roles y administrador inicial), como al iniciar la API.
         /// </summary>
         public static async Task InicializarIdentidadAsync(this IHost host)
         {
             using var scope = host.Services.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<InicializadorIdentidad>().InicializarAsync();
+            await scope.ServiceProvider.GetRequiredService<IInicializadorIdentidad>().InicializarAsync();
         }
 
         /// <summary>
-        /// Token valido para una cuenta ficticia con los roles indicados (sin pasar por el login).
+        /// Crea una cuenta real con los roles indicados (sin contrasena) y devuelve un token para ella, sin pasar por el
+        /// login. Tiene que ser una cuenta existente: la API rechaza tokens de cuentas inexistentes o con otro security stamp.
         /// </summary>
-        public static string Token(this IHost host, params string[] roles)
+        public static async Task<string> TokenAsync(this IHost host, params string[] roles)
         {
+            await host.InicializarIdentidadAsync();
             using var scope = host.Services.CreateScope();
-            var cuenta = new Cuenta { Id = 999, UserName = "prueba" };
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Cuenta>>();
+            var cuenta = new Cuenta { UserName = $"prueba-{Guid.NewGuid():N}" };
+            await userManager.CreateAsync(cuenta);
+            foreach (var rol in roles)
+            {
+                await userManager.AddToRoleAsync(cuenta, rol);
+            }
 
             return scope.ServiceProvider.GetRequiredService<IGeneradorToken>().Generar(cuenta, roles).Token;
         }
 
         /// <summary>
-        /// Cliente HTTP autenticado con un token de los roles indicados.
+        /// Cliente HTTP autenticado con una cuenta de prueba de los roles indicados.
         /// </summary>
-        public static HttpClient ClienteCon(this IHost host, params string[] roles)
+        public static async Task<HttpClient> ClienteConAsync(this IHost host, params string[] roles)
         {
             var cliente = host.GetTestClient();
-            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", host.Token(roles));
+            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await host.TokenAsync(roles));
             return cliente;
         }
 

@@ -1,24 +1,28 @@
+using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Api.Contrato.Interfaces;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SiMaVeh.Api.Contrato
 {
     /// <summary>
-    /// Describe en el contrato la autenticacion: el esquema bearer y las operaciones de /auth
-    /// (AuthController y CuentasController, fuera del prefijo OData).
+    /// Describe en el contrato las operaciones de /auth (AuthController y CuentasController, fuera del prefijo OData)
+    /// y sus esquemas. La seguridad de cada operacion la declara <see cref="IDescriptorSeguridadContrato"/>.
     /// </summary>
     /// <remarks>
-    /// Como /version, estas rutas no salen del modelo EDM: se describen a mano. Los tests de ContratoTests verifican
-    /// que cada ruta de /auth registrada este en el contrato y viceversa.
+    /// Como /version, estas rutas no salen del modelo EDM: se describen a mano. ContratoSeguridadTests verifica que cada
+    /// ruta de /auth registrada este en el contrato y viceversa. Los helpers private static que arman esquemas son
+    /// funciones puras sin dependencias.
     /// </remarks>
-    internal static class ContratoAutenticacion
+    public class DescriptorContratoAutenticacion(IDescriptorSeguridadContrato seguridad) : IDescriptorContratoAutenticacion
     {
         private const string TagAuth = "Auth";
         private const string TagCuentas = "Cuentas";
         private const string EsquemaMensajes = "ErroresValidacion";
 
-        internal const string EsquemaCuenta = "Cuenta";
+        private const string EsquemaCuenta = "Cuenta";
         private const string EsquemaSolicitudLogin = "SolicitudLogin";
         private const string EsquemaRespuestaLogin = "RespuestaLogin";
         private const string EsquemaCambioPassword = "SolicitudCambioPassword";
@@ -26,13 +30,15 @@ namespace SiMaVeh.Api.Contrato
         private const string EsquemaModificacionCuenta = "SolicitudModificacionCuenta";
         private const string EsquemaRestablecerPassword = "SolicitudRestablecerPassword";
 
-        internal static void Agregar(OpenApiDocument documento)
+        private static readonly string Auth = $"/{UriConstants.Auth}";
+        private static readonly string Cuentas = $"/{UriConstants.AuthCuentas}";
+
+        /// <inheritdoc/>
+        public void Agregar(OpenApiDocument documento)
         {
-            documento.Components.SecuritySchemes ??= new Dictionary<string, OpenApiSecurityScheme>();
-            GeneradorContratoOpenApi.AgregarEsquemaSeguridad(documento);
             AgregarEsquemas(documento.Components.Schemas);
 
-            documento.Paths["/auth/login"] = Item(OperationType.Post, new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthLogin}"] = Item(OperationType.Post, new OpenApiOperation
             {
                 Tags = [new OpenApiTag { Name = TagAuth }],
                 OperationId = "Auth.Login",
@@ -46,7 +52,7 @@ namespace SiMaVeh.Api.Contrato
                 }
             });
 
-            documento.Paths["/auth/me"] = Item(OperationType.Get, Protegida(new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthMe}"] = Item(OperationType.Get, Protegida(new OpenApiOperation
             {
                 Tags = [new OpenApiTag { Name = TagAuth }],
                 OperationId = "Auth.Me",
@@ -54,15 +60,15 @@ namespace SiMaVeh.Api.Contrato
                 Responses = new OpenApiResponses { ["200"] = Json("Cuenta actual.", Ref(EsquemaCuenta)) }
             }));
 
-            documento.Paths["/auth/cambiar-password"] = Item(OperationType.Post, Protegida(new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthCambiarPassword}"] = Item(OperationType.Post, Protegida(new OpenApiOperation
             {
                 Tags = [new OpenApiTag { Name = TagAuth }],
                 OperationId = "Auth.CambiarPassword",
-                Summary = "Cambia la contrasena de la cuenta actual.",
+                Summary = "Cambia la contrasena de la cuenta actual y devuelve un token nuevo (el anterior deja de valer).",
                 RequestBody = Cuerpo(EsquemaCambioPassword),
                 Responses = new OpenApiResponses
                 {
-                    ["204"] = new OpenApiResponse { Description = "Contrasena cambiada." },
+                    ["200"] = Json("Contrasena cambiada; sesion renovada.", Ref(EsquemaRespuestaLogin)),
                     ["400"] = Json("Contrasena actual incorrecta o la nueva no cumple la politica.", Ref(EsquemaMensajes))
                 }
             }));
@@ -90,7 +96,7 @@ namespace SiMaVeh.Api.Contrato
                     ["400"] = Json("Errores de validacion.", Ref(EsquemaMensajes))
                 }
             });
-            documento.Paths["/auth/cuentas"] = cuentas;
+            documento.Paths[Cuentas] = cuentas;
 
             var cuenta = new OpenApiPathItem();
             cuenta.Operations[OperationType.Get] = Administrador(new OpenApiOperation
@@ -132,9 +138,9 @@ namespace SiMaVeh.Api.Contrato
                     ["404"] = new OpenApiResponse { Description = "No existe la cuenta." }
                 }
             });
-            documento.Paths["/auth/cuentas/{id}"] = cuenta;
+            documento.Paths[$"{Cuentas}/{{id}}"] = cuenta;
 
-            documento.Paths["/auth/cuentas/{id}/password"] = Item(OperationType.Post, Administrador(new OpenApiOperation
+            documento.Paths[$"{Cuentas}/{{id}}/{UriConstants.AuthCuentasPassword}"] = Item(OperationType.Post, Administrador(new OpenApiOperation
             {
                 Tags = [new OpenApiTag { Name = TagCuentas }],
                 OperationId = "Cuentas.RestablecerPassword",
@@ -153,7 +159,7 @@ namespace SiMaVeh.Api.Contrato
         private static void AgregarEsquemas(IDictionary<string, OpenApiSchema> esquemas)
         {
             static OpenApiSchema Texto(bool nullable = false) => new() { Type = "string", Nullable = nullable };
-            static OpenApiSchema Rol() => new() { Type = "string", Enum = [.. System.Linq.Enumerable.Select(Roles.Todos, r => new Microsoft.OpenApi.Any.OpenApiString(r))] };
+            static OpenApiSchema Rol() => new() { Type = "string", Enum = [.. Roles.Todos.Select(r => new OpenApiString(r))] };
             static OpenApiSchema IdUsuario() => new() { Type = "integer", Format = "int64", Nullable = true, Description = "Id del Usuario del dominio vinculado." };
 
             esquemas[EsquemaCuenta] = Objeto(new()
@@ -198,16 +204,16 @@ namespace SiMaVeh.Api.Contrato
             esquemas[EsquemaRestablecerPassword] = Objeto(new() { ["password"] = Texto() }, "password");
         }
 
-        private static OpenApiOperation Protegida(OpenApiOperation operacion)
+        private OpenApiOperation Protegida(OpenApiOperation operacion)
         {
-            GeneradorContratoOpenApi.RequiereAutenticacion(operacion);
+            seguridad.RequiereAutenticacion(operacion);
             return operacion;
         }
 
-        private static OpenApiOperation Administrador(OpenApiOperation operacion)
+        private OpenApiOperation Administrador(OpenApiOperation operacion)
         {
             Protegida(operacion);
-            GeneradorContratoOpenApi.RequiereRoles(operacion, [Roles.Administrador]);
+            seguridad.RequiereRoles(operacion, [Roles.Administrador]);
             return operacion;
         }
 

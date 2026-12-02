@@ -1,18 +1,21 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.OData.Extensions;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.OData.UriParser;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Controllers;
+using SiMaVeh.Api.Model;
 using SiMaVeh.Api.Seguridad;
 using SiMaVeh.Api.Test.Helpers;
 using SiMaVeh.DataAccess.Model.Identidad;
+using SiMaVeh.Domain.BusinessLogic.Entities;
 using SiMaVeh.Domain.Constants;
 using System;
 using System.Collections.Generic;
@@ -20,7 +23,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.Tasks;
@@ -32,6 +34,9 @@ namespace SiMaVeh.Api.Test
         private static string Url(string entitySet) => $"/{UriConstants.PrefijoRutaOData}/{entitySet}";
 
         private static StringContent JsonVacio() => new("{}", Encoding.UTF8, "application/json");
+
+        private static GeneradorToken Generador(OpcionesJwt opciones, TimeProvider reloj = null) =>
+            new(Options.Create(opciones), new ProveedorClaveFirma(Options.Create(opciones)), reloj ?? TimeProvider.System);
 
         #region Autenticacion (HTTP)
 
@@ -63,12 +68,26 @@ namespace SiMaVeh.Api.Test
         public async Task Token_FirmadoConOtraClave_EsRechazado()
         {
             using var host = await HostDePrueba.CrearAsync();
-            var otro = new GeneradorToken(Options.Create(new OpcionesJwt { Clave = new string('x', 40) }), TimeProvider.System);
+            var otro = Generador(new OpcionesJwt { Clave = new string('x', 40) });
             var cliente = host.GetTestClient();
             cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
-                otro.Generar(new Cuenta { Id = 1, UserName = "intruso" }, [Roles.Administrador]).Token);
+                otro.Generar(new Cuenta { Id = 1, UserName = "intruso", SecurityStamp = "x" }, [Roles.Administrador]).Token);
 
             var respuesta = await cliente.GetAsync("/auth/me", TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        }
+
+        [Fact]
+        public async Task Token_DeCuentaInexistente_EsRechazado()
+        {
+            using var host = await HostDePrueba.CrearAsync();
+            var cliente = host.GetTestClient();
+            //Firma valida, pero la cuenta 999 no existe: el security stamp no coincide con nada.
+            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+                Generador(new OpcionesJwt { Clave = HostDePrueba.ClaveJwt }).Generar(new Cuenta { Id = 999, UserName = "fantasma", SecurityStamp = "x" }, [Roles.Administrador]).Token);
+
+            var respuesta = await cliente.GetAsync(Url(EntitySet.Pais), TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
         }
@@ -77,7 +96,7 @@ namespace SiMaVeh.Api.Test
         public async Task Usuario_NoPuedeEscribirCatalogos_403()
         {
             using var host = await HostDePrueba.CrearAsync();
-            var cliente = host.ClienteCon(Roles.Usuario);
+            var cliente = await host.ClienteConAsync(Roles.Usuario);
             var ct = TestContext.Current.CancellationToken;
 
             Assert.Equal(HttpStatusCode.Forbidden, (await cliente.PostAsync(Url(EntitySet.Pais), JsonVacio(), ct)).StatusCode);
@@ -90,11 +109,56 @@ namespace SiMaVeh.Api.Test
         public async Task CuentaSinRol_NoPuedeEscribirNada_403()
         {
             using var host = await HostDePrueba.CrearAsync();
-            var cliente = host.ClienteCon();
+            var cliente = await host.ClienteConAsync();
 
             var respuesta = await cliente.PostAsync(Url(EntitySet.Automovil), JsonVacio(), TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        }
+
+        #endregion
+
+        #region Opciones JWT (validacion al iniciar)
+
+        [Fact]
+        public async Task SinClave_FueraDeDevelopment_LaApiNoArranca()
+        {
+            var error = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+                HostDePrueba.CrearAsync(new Dictionary<string, string> { [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = null }, Environments.Production));
+
+            Assert.Contains(error.Failures, f => f.Contains("Falta la clave de firma"));
+        }
+
+        [Fact]
+        public async Task ClaveCorta_LaApiNoArranca()
+        {
+            var error = await Assert.ThrowsAsync<OptionsValidationException>(() =>
+                HostDePrueba.CrearAsync(new Dictionary<string, string> { [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = "corta" }));
+
+            Assert.Contains(error.Failures, f => f.Contains($"al menos {OpcionesJwt.LargoMinimoClave} caracteres"));
+        }
+
+        [Fact]
+        public async Task SinClave_EnDevelopment_UsaUnaClaveEfimera()
+        {
+            using var host = await HostDePrueba.CrearAsync(
+                new Dictionary<string, string> { [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = null }, Environments.Development);
+
+            var cliente = await host.ClienteConAsync(Roles.Usuario);
+
+            Assert.Equal(HttpStatusCode.OK, (await cliente.GetAsync("/auth/me", TestContext.Current.CancellationToken)).StatusCode);
+        }
+
+        [Theory]
+        [InlineData(null, 480, "Falta la clave")]
+        [InlineData("x", 480, "al menos")]
+        [InlineData(HostDePrueba.ClaveJwt, 0, "mayor que cero")]
+        public void ValidadorOpcionesJwt_RechazaConfiguracionesInvalidas(string clave, int minutos, string mensaje)
+        {
+            var resultado = new ValidadorOpcionesJwt().Validate(null, new OpcionesJwt { Clave = clave, MinutosExpiracion = minutos });
+
+            Assert.True(resultado.Failed);
+            Assert.Contains(resultado.Failures, f => f.Contains(mensaje));
         }
 
         #endregion
@@ -126,37 +190,45 @@ namespace SiMaVeh.Api.Test
             Assert.Equal([Roles.Administrador], new PoliticaAccesoEntidades().RolesConEscritura("NoExiste"));
         }
 
-        private static AuthorizationFilterContext Contexto(Type controller, string metodo, params string[] roles)
+        [Fact]
+        public void Politica_DevuelveListasDeSoloLectura()
         {
-            var claims = roles.Select(r => new Claim(ConfiguracionSeguridad.ClaimRol, r)).Append(new Claim(JwtRegisteredClaimNames.Sub, "1"));
+            Assert.False(new PoliticaAccesoEntidades().RolesConEscritura(EntitySet.Pais) is string[]);
+            Assert.False(Roles.Todos is string[]);
+        }
+
+        private static readonly Microsoft.OData.Edm.IEdmModel ModeloEdm = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
+
+        private static AuthorizationFilterContext Contexto(string entitySet, string metodo, params string[] roles)
+        {
+            var claims = roles.Select(r => new Claim(ClaimsSeguridad.Rol, r)).Append(new Claim(JwtRegisteredClaimNames.Sub, "1"));
             var http = new DefaultHttpContext
             {
-                User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Prueba", JwtRegisteredClaimNames.Name, ConfiguracionSeguridad.ClaimRol))
+                User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Prueba", JwtRegisteredClaimNames.Name, ClaimsSeguridad.Rol))
             };
             http.Request.Method = metodo;
-            var accion = new ControllerActionDescriptor
+            if (entitySet != null)
             {
-                ControllerName = controller.Name[..^"Controller".Length],
-                ControllerTypeInfo = controller.GetTypeInfo()
-            };
+                http.ODataFeature().Path = new ODataPath(new EntitySetSegment(ModeloEdm.EntityContainer.FindEntitySet(entitySet)));
+            }
 
-            return new AuthorizationFilterContext(new ActionContext(http, new RouteData(), accion), new List<IFilterMetadata>());
+            return new AuthorizationFilterContext(new ActionContext(http, new RouteData(), new ActionDescriptor()), new List<IFilterMetadata>());
         }
 
         [Theory]
-        [InlineData(typeof(PaisesController), "POST", Roles.Administrador, true)]
-        [InlineData(typeof(PaisesController), "POST", Roles.Usuario, false)]
-        [InlineData(typeof(PaisesController), "GET", Roles.Usuario, true)]
-        [InlineData(typeof(AutomovilesController), "POST", Roles.Usuario, true)]
-        [InlineData(typeof(AutomovilesController), "PATCH", Roles.Usuario, true)]
-        [InlineData(typeof(MantenimientosController), "DELETE", Roles.Usuario, true)]
-        [InlineData(typeof(EntidadesReparadorasController), "PUT", Roles.Usuario, false)]
-        [InlineData(typeof(ReparadoresController), "POST", Roles.Usuario, false)]
-        [InlineData(typeof(DireccionesController), "PATCH", Roles.Usuario, false)]
-        [InlineData(typeof(MonedasController), "DELETE", Roles.Administrador, true)]
-        public async Task Filtro_AplicaLaMatrizDeAcceso(Type controller, string metodo, string rol, bool permitido)
+        [InlineData(EntitySet.Pais, "POST", Roles.Administrador, true)]
+        [InlineData(EntitySet.Pais, "POST", Roles.Usuario, false)]
+        [InlineData(EntitySet.Pais, "GET", Roles.Usuario, true)]
+        [InlineData(EntitySet.Automovil, "POST", Roles.Usuario, true)]
+        [InlineData(EntitySet.Automovil, "PATCH", Roles.Usuario, true)]
+        [InlineData(EntitySet.Mantenimiento, "DELETE", Roles.Usuario, true)]
+        [InlineData(EntitySet.EntidadReparadora, "PUT", Roles.Usuario, false)]
+        [InlineData(EntitySet.Reparador, "POST", Roles.Usuario, false)]
+        [InlineData(EntitySet.Direccion, "PATCH", Roles.Usuario, false)]
+        [InlineData(EntitySet.Moneda, "DELETE", Roles.Administrador, true)]
+        public async Task Filtro_AplicaLaMatrizSegunLaRutaOData(string entitySet, string metodo, string rol, bool permitido)
         {
-            var contexto = Contexto(controller, metodo, rol);
+            var contexto = Contexto(entitySet, metodo, rol);
 
             await new FiltroAccesoEntidades(new PoliticaAccesoEntidades()).OnAuthorizationAsync(contexto);
 
@@ -171,13 +243,25 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
-        public async Task Filtro_NoAfectaControllersFueraDeOData()
+        public async Task Filtro_NoAfectaPedidosFueraDeOData()
         {
-            var contexto = Contexto(typeof(CuentasController), "POST", Roles.Usuario);
+            //Sin ruta OData (ej. POST /auth/cuentas): lo resuelven [Authorize] y la politica por defecto.
+            var contexto = Contexto(null, "POST", Roles.Usuario);
 
             await new FiltroAccesoEntidades(new PoliticaAccesoEntidades()).OnAuthorizationAsync(contexto);
 
             Assert.Null(contexto.Result);
+        }
+
+        [Fact]
+        public async Task Filtro_EscrituraOData_SinEntitySet_SoloAdministrador()
+        {
+            var contexto = Contexto(null, "POST", Roles.Usuario);
+            contexto.HttpContext.ODataFeature().Path = new ODataPath(MetadataSegment.Instance);
+
+            await new FiltroAccesoEntidades(new PoliticaAccesoEntidades()).OnAuthorizationAsync(contexto);
+
+            Assert.IsType<ForbidResult>(contexto.Result);
         }
 
         #endregion
@@ -190,12 +274,11 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
-        public void GeneradorToken_IncluyeClaimsYVencimiento()
+        public void GeneradorToken_IncluyeClaimsSelloYVencimiento()
         {
             var ahora = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
-            var opciones = new OpcionesJwt { Clave = HostDePrueba.ClaveJwt, MinutosExpiracion = 60 };
-            var generador = new GeneradorToken(Options.Create(opciones), new RelojFijo(ahora));
-            var cuenta = new Cuenta { Id = 7, UserName = "ana", Email = "ana@ejemplo.com", UsuarioId = 42 };
+            var generador = Generador(new OpcionesJwt { Clave = HostDePrueba.ClaveJwt, MinutosExpiracion = 60 }, new RelojFijo(ahora));
+            var cuenta = new Cuenta { Id = 7, UserName = "ana", Email = "ana@ejemplo.com", UsuarioId = 42, SecurityStamp = "sello-1" };
 
             var emitido = generador.Generar(cuenta, [Roles.Usuario]);
 
@@ -204,8 +287,9 @@ namespace SiMaVeh.Api.Test
             Assert.Equal("7", token.Subject);
             Assert.Equal("ana", token.GetClaim(JwtRegisteredClaimNames.Name).Value);
             Assert.Equal("ana@ejemplo.com", token.GetClaim(JwtRegisteredClaimNames.Email).Value);
-            Assert.Equal("42", token.GetClaim(GeneradorToken.ClaimUsuarioId).Value);
-            Assert.Equal([Roles.Usuario], token.Claims.Where(c => c.Type == ConfiguracionSeguridad.ClaimRol).Select(c => c.Value));
+            Assert.Equal("42", token.GetClaim(ClaimsSeguridad.UsuarioId).Value);
+            Assert.Equal("sello-1", token.GetClaim(ClaimsSeguridad.SelloSeguridad).Value);
+            Assert.Equal([Roles.Usuario], token.Claims.Where(c => c.Type == ClaimsSeguridad.Rol).Select(c => c.Value));
             Assert.Equal("SiMaVeh", token.Issuer);
             Assert.Equal(ahora.AddMinutes(60).UtcDateTime, token.ValidTo);
         }
@@ -213,11 +297,10 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void GeneradorToken_SinUsuarioVinculado_NoIncluyeElClaim()
         {
-            var generador = new GeneradorToken(Options.Create(new OpcionesJwt { Clave = HostDePrueba.ClaveJwt }), TimeProvider.System);
+            var token = new JsonWebToken(Generador(new OpcionesJwt { Clave = HostDePrueba.ClaveJwt })
+                .Generar(new Cuenta { Id = 1, UserName = "admin" }, [Roles.Administrador]).Token);
 
-            var token = new JsonWebToken(generador.Generar(new Cuenta { Id = 1, UserName = "admin" }, [Roles.Administrador]).Token);
-
-            Assert.False(token.TryGetClaim(GeneradorToken.ClaimUsuarioId, out _));
+            Assert.False(token.TryGetClaim(ClaimsSeguridad.UsuarioId, out _));
         }
 
         #endregion

@@ -26,7 +26,7 @@ namespace SiMaVeh.Api.Test
         private OpenApiOperation Operacion(string path, OperationType metodo) => Documento.Paths[path].Operations[metodo];
 
         private static IEnumerable<string> Roles(OpenApiOperation operacion) =>
-            operacion.Extensions.TryGetValue(GeneradorContratoOpenApi.ExtensionRoles, out var valor)
+            operacion.Extensions.TryGetValue(ExtensionesContrato.Roles, out var valor)
                 ? ((OpenApiArray)valor).Cast<OpenApiString>().Select(s => s.Value)
                 : [];
 
@@ -107,6 +107,25 @@ namespace SiMaVeh.Api.Test
             Assert.Equal(["bloqueada", "debeCambiarPassword", "email", "id", "roles", "usuario", "usuarioId"], cuenta.Properties.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.Equal(["Administrador", "Usuario"], cuenta.Properties["roles"].Items.Enum.Cast<OpenApiString>().Select(s => s.Value));
             Assert.Equal("RespuestaLogin", Operacion("/auth/login", OperationType.Post).Responses["200"].Content["application/json"].Schema.Reference.Id);
+        }
+
+        [Fact]
+        public void CambiarPassword_DevuelveUnaSesionNueva()
+        {
+            var operacion = Operacion("/auth/cambiar-password", OperationType.Post);
+
+            //El cambio invalida el token vigente: responde 200 con un token nuevo (no 204).
+            Assert.False(operacion.Responses.ContainsKey("204"));
+            Assert.Equal("RespuestaLogin", operacion.Responses["200"].Content["application/json"].Schema.Reference.Id);
+        }
+
+        [Fact]
+        public void Generador_ResuelveLosDescriptoresComoSingletons()
+        {
+            using var contenedor = new Lamar.Container(new ApiRegistry());
+
+            Assert.Same(contenedor.GetInstance<Contrato.Interfaces.IDescriptorSeguridadContrato>(), contenedor.GetInstance<Contrato.Interfaces.IDescriptorSeguridadContrato>());
+            Assert.Same(contenedor.GetInstance<Contrato.Interfaces.IDescriptorContratoAutenticacion>(), contenedor.GetInstance<Contrato.Interfaces.IDescriptorContratoAutenticacion>());
         }
 
         private static string Normalizar(string path) => Regex.Replace(path, @"\{[^}]*\}", "{}");

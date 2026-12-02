@@ -88,7 +88,7 @@ namespace SiMaVeh.Api.Test
         {
             using var host = await CrearHostAsync();
             //$metadata, como el resto de las rutas OData, requiere una cuenta autenticada.
-            var cliente = host.ClienteCon(Roles.Usuario);
+            var cliente = await host.ClienteConAsync(Roles.Usuario);
 
             var metadata = await cliente.GetAsync($"/{UriConstants.PrefijoRutaOData}/$metadata", TestContext.Current.CancellationToken);
 

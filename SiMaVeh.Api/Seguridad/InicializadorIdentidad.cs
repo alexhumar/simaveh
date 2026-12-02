@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.DataAccess.Model.Identidad;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,13 +21,11 @@ namespace SiMaVeh.Api.Seguridad
         RoleManager<IdentityRole<long>> roleManager,
         UserManager<Cuenta> userManager,
         IOptions<OpcionesAdministradorInicial> opciones,
-        ILogger<InicializadorIdentidad> logger)
+        ILogger<InicializadorIdentidad> logger) : IInicializadorIdentidad
     {
         private readonly OpcionesAdministradorInicial opciones = opciones.Value;
 
-        /// <summary>
-        /// Ejecuta la inicializacion. Es idempotente.
-        /// </summary>
+        /// <inheritdoc/>
         public async Task InicializarAsync()
         {
             foreach (var rol in Roles.Todos)
