@@ -10,7 +10,8 @@ SiMaVeh es una API REST OData en ASP.NET Core (.NET 8) para la administración y
 
 ```bash
 dotnet build SiMaVeh.sln
-dotnet run --project SiMaVeh.Api            # https://localhost:5001/simaveh, http://localhost:5000/simaveh (contrato: /openapi.json, Swagger UI: /swagger)
+dotnet run --project SiMaVeh.Api            # https://localhost:5001/simaveh, http://localhost:5000/simaveh (contrato: /openapi.json, Swagger UI: /swagger; login: POST /auth/login, admin/admin)
+dotnet tool restore                         # herramientas locales (dotnet-ef)
 dotnet test SiMaVeh.sln                                                    # todos los tests
 dotnet test SiMaVeh.Domain.Test --filter "FullyQualifiedName~IgualdadTests"  # una clase de tests
 dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage"   # cobertura (excluye Migrations)
@@ -77,7 +78,33 @@ Lamar reemplaza al contenedor por defecto (`UseLamar()` en Program.cs). Cada pro
 - Si aparece una forma de ruta que el generador no sabe describir, lanza `NotSupportedException` y fallan los tests de `ContratoTests`. Esos tests también verifican que cada operación del contrato tenga una ruta registrada y viceversa.
 - Versiones: `Microsoft.OpenApi.OData` 1.7.x es la línea compatible con OData 8 (Microsoft.OData.Edm 7.x). Por eso `Microsoft.OData.Core` está fijado en la misma versión que Edm (7.21.6). Al subir a Microsoft.AspNetCore.OData 9, pasar a `Microsoft.OpenApi.OData` 3.x.
 
+### Seguridad (autenticación y roles)
+- **Cuentas**: ASP.NET Identity con `Cuenta : IdentityUser<long>` (`DataAcces/Model/Identidad`), que tiene `UsuarioId` (vínculo opcional y único con el `Usuario` del dominio) y `DebeCambiarPassword`. Usa su propio contexto, `SiMaVehIdentidadContext`, contra la misma base, con migraciones en `SiMaVeh.DataAcces/MigrationsIdentidad` y tabla de historial `__EFMigrationsHistoryIdentidad`. No toca el snapshot del dominio. Para crear una migración de Identity:
+  `dotnet tool run dotnet-ef migrations add <nombre> --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehIdentidadContext -o MigrationsIdentidad`
+  `dotnet-ef` es una herramienta local (`dotnet-tools.json`, se instala con `dotnet tool restore`). `SiMaVeh.Api` referencia `Microsoft.EntityFrameworkCore.Design` (solo en diseño) para que funcione.
+- **Roles**: `Administrador` y `Usuario` (`Api/Constants/Roles`). Al iniciar, `InicializadorIdentidad` crea los roles y, si no hay ningún administrador, la cuenta **`admin` / `admin`**. Esa cuenta se crea sin pasar por la política de contraseñas, queda con `DebeCambiarPassword` y deja un warning en el log mientras conserve esa contraseña. Se puede cambiar con `AdministradorInicial:Usuario/Password`.
+- **Política de contraseñas** para el resto de las cuentas: al menos 8 caracteres, con un número y una minúscula. Bloqueo de 5 minutos tras 5 intentos fallidos. Los mensajes de Identity están en español (`DescriptorErroresIdentidad`).
+- **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email` y `role`, más `usuario_id` cuando la cuenta está vinculada. Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (480) y `Jwt:Clave`:
+  - `Jwt:Clave` es secreta y tiene que tener al menos 32 caracteres: va en user-secrets (`dotnet user-secrets set Jwt:Clave "<clave>" --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
+  - Sin clave, en Development se genera una al vuelo (los tokens dejan de valer al reiniciar). En otros entornos la API no arranca.
+- **Endpoints** (fuera del prefijo OData):
+  - `POST /auth/login` (anónimo), `GET /auth/me` y `POST /auth/cambiar-password`.
+  - `/auth/cuentas` (solo Administrador): listar, crear, modificar (rol, bloqueo, email, Usuario vinculado), restablecer contraseña y borrar. No permite borrar la cuenta propia ni dejar el sistema sin administradores activos.
+  - Los errores se devuelven como lista de mensajes (400), igual que la validación de entidades.
+- **Autorización**:
+  - La política por defecto (fallback) exige una cuenta autenticada en todo, `$metadata` incluido.
+  - Solo son anónimos (`[AllowAnonymous]`) el login, `/version` y el contrato (`/openapi.*`, Swagger UI).
+  - La **matriz de acceso** está en `Seguridad/PoliticaAccesoEntidades`. Lectura: cualquier cuenta. Escritura (POST, PUT, PATCH, DELETE y `$ref`): `Automoviles`, `ServiciosReparadores`, `Mantenimientos`, `Telefonos` y `Usuarios` también para el rol Usuario; todo lo demás, solo Administrador. Un entity set que no figure queda solo para Administrador.
+  - La matriz la aplica el filtro global `FiltroAccesoEntidades`, que toma el entity set del nombre del controller; no hace falta decorar los controllers.
+  - **Pendiente (etapa 2)**: hoy un Usuario puede escribir cualquier registro de esas entidades, no solo los propios. Falta filtrar por dueño.
+- **Contrato**: esquema `bearer`; cada operación protegida declara `security` y su 401. Las de escritura declaran además un 403 y la extensión `x-simaveh-roles`, con los roles de la matriz. El front deriva sus permisos de esa extensión. Las rutas de `/auth` se describen a mano en `Contrato/ContratoAutenticacion`; `ContratoSeguridadTests` verifica que coincidan con los controllers.
+- **Tests**:
+  - `HostDePrueba` aplica la misma configuración de seguridad que `Startup` (`AgregarSeguridad`, `AgregarFiltrosSeguridad`), con Identity en EF InMemory.
+  - `ClienteCon(roles)` da un cliente con token. `InicializarIdentidadAsync()` reproduce la inicialización.
+  - `SeguridadTests`, `CuentasTests` y `ContratoSeguridadTests` cubren autenticación, matriz, cuentas y contrato.
+
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.
 2. DataAccess: `DbSet` en `SiMaVehContext`, los cambios necesarios en configuradores o entidades intermedias, el seeder si corresponde (se registra solo), y luego una migración.
 3. Api: `Registrar<...>` en `SiMaVehODataModelBuilder` y un controller que herede de `GenericController` y reciba `IControllerParameter` e `IRepository<,>`.
+4. Seguridad: si la entidad la escribe también el rol Usuario, agregarla en `PoliticaAccesoEntidades` (por defecto queda solo para Administrador) y en los casos de `SeguridadTests`.

@@ -11,8 +11,10 @@ using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Extensions;
 using SiMaVeh.Api.Model;
+using SiMaVeh.Api.Seguridad;
 using SiMaVeh.DataAccess;
 using SiMaVeh.DataAccess.Model;
+using SiMaVeh.DataAccess.Model.Identidad;
 using SiMaVeh.Domain;
 using SiMaVeh.Domain.BusinessLogic.Entities;
 
@@ -22,9 +24,11 @@ namespace SiMaVeh.Api
     /// Constructor
     /// </summary>
     /// <param name="configuration"></param>
-    public class Startup(IConfiguration configuration)
+    /// <param name="entorno"></param>
+    public class Startup(IConfiguration configuration, IWebHostEnvironment entorno)
     {
         private readonly IConfiguration configuration = configuration;
+        private readonly IWebHostEnvironment entorno = entorno;
         private readonly SiMaVehODataModelBuilder odataModelBuilder = new(new EntityTypeGetter());
 
         /// <summary>
@@ -38,11 +42,12 @@ namespace SiMaVeh.Api
             services.AddSingleton<IEdmModel>(edmModel);
 
             var connection = configuration.GetConnectionString("DefaultConnection");
+            var serverVersion = ServerVersion.AutoDetect(connection);
             services
                 .AddDbContext<SiMaVehContext>(options => options
                     .UseLazyLoadingProxies()
                     .UseMySql(connection,
-                              ServerVersion.AutoDetect(connection),
+                              serverVersion,
                               mySqlOptions =>
                               {
                                   //Esto es para reintentar automaticamente comandos fallidos a la BD. Lo habilite a raiz del uso de Migrations.
@@ -50,8 +55,22 @@ namespace SiMaVeh.Api
                               })
                 );
 
+            //Cuentas y roles (ASP.NET Identity): misma base, contexto y migraciones propios.
+            services.AddDbContext<SiMaVehIdentidadContext>(options => options
+                .UseMySql(connection,
+                          serverVersion,
+                          mySqlOptions => mySqlOptions
+                              .EnableRetryOnFailure()
+                              .MigrationsAssembly(typeof(SiMaVehIdentidadContext).Assembly.FullName)
+                              .MigrationsHistoryTable(SiMaVehIdentidadContext.TablaHistorialMigraciones)));
+
+            services.AgregarSeguridad(configuration, entorno);
+
             services.AddControllers(mvcOptions =>
             {
+                //Matriz de acceso por entity set (escrituras segun rol) para los controllers OData.
+                mvcOptions.AgregarFiltrosSeguridad();
+
                 // add custom binder to beginning of collection
                 // options.ModelBinderProviders.Insert(0, new ProvinciaEntityBinderProvider());
 
@@ -90,6 +109,8 @@ namespace SiMaVeh.Api
 
             app.UseRouting();
 
+            app.UseAuthentication();
+
             app.UseAuthorization();
 
             app.UseEndpoints(endpoints =>
@@ -102,6 +123,10 @@ namespace SiMaVeh.Api
             using var scope = app.ApplicationServices.GetRequiredService<IServiceScopeFactory>().CreateScope();
             var siMaVehContext = scope.ServiceProvider.GetService<SiMaVehContext>();
             siMaVehContext.Database.Migrate();
+
+            //Cuentas: migraciones de Identity, roles y administrador inicial (si no hay ninguno).
+            scope.ServiceProvider.GetRequiredService<SiMaVehIdentidadContext>().Database.Migrate();
+            scope.ServiceProvider.GetRequiredService<InicializadorIdentidad>().InicializarAsync().GetAwaiter().GetResult();
         }
     }
 }

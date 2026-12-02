@@ -13,6 +13,7 @@ using Microsoft.OpenApi.OData;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
+using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,12 @@ namespace SiMaVeh.Api.Contrato
         private const string ParametroNavegacion = "navigationProperty";
         private const string ClaveRelacionada = "IdRelacionado";
         private const string TagMetadata = "Metadata";
+        private const string EsquemaSeguridad = "bearer";
+
+        /// <summary>
+        /// Extension con los roles que pueden ejecutar una operacion de escritura (o de administracion).
+        /// </summary>
+        public const string ExtensionRoles = "x-simaveh-roles";
 
         private static readonly string Prefijo = UriConstants.PrefijoRutaOData;
         private static readonly string[] OpcionesDeConsulta = ["top", "skip", "count", "filter", "search"];
@@ -47,6 +54,7 @@ namespace SiMaVeh.Api.Contrato
         private readonly IEdmModel edmModel;
         private readonly IActionDescriptorCollectionProvider acciones;
         private readonly IInformacionVersion informacionVersion;
+        private readonly IPoliticaAccesoEntidades politicaAcceso;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -57,11 +65,14 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="edmModel"></param>
         /// <param name="acciones"></param>
         /// <param name="informacionVersion"></param>
-        public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion)
+        /// <param name="politicaAcceso"></param>
+        public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
+            IPoliticaAccesoEntidades politicaAcceso)
         {
             this.edmModel = edmModel;
             this.acciones = acciones;
             this.informacionVersion = informacionVersion;
+            this.politicaAcceso = politicaAcceso;
             documento = new(Generar);
             json = new(() => Documento.SerializeAsJson(OpenApiSpecVersion.OpenApi3_0));
             yaml = new(() => Documento.SerializeAsYaml(OpenApiSpecVersion.OpenApi3_0));
@@ -142,6 +153,7 @@ namespace SiMaVeh.Api.Contrato
                 }
 
                 Ajustar(operacion, analizada, ruta);
+                AplicarSeguridad(operacion, analizada, ruta.Metodo);
 
                 if (!resultado.Paths.TryGetValue(analizada.Path, out var item))
                 {
@@ -152,6 +164,7 @@ namespace SiMaVeh.Api.Contrato
             }
 
             AgregarVersion(resultado);
+            ContratoAutenticacion.Agregar(resultado);
 
             return resultado;
         }
@@ -162,7 +175,10 @@ namespace SiMaVeh.Api.Contrato
             "- Las colecciones admiten las opciones de consulta de OData indicadas en cada operacion ($filter, $select, $orderby, $top, $skip, $count y, donde corresponde, $expand).\n" +
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
-            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.";
+            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.\n" +
+            "- Autenticacion: `POST /auth/login` devuelve un token JWT que se envia en cada pedido como `Authorization: Bearer <token>`. " +
+            "Sin token valido se responde 401. La lectura esta permitida a cualquier cuenta; las operaciones de escritura indican en `x-simaveh-roles` " +
+            "los roles que pueden ejecutarlas (si no, 403).";
 
         /// <summary>
         /// Rutas OData registradas (forma con clave entre parentesis), sin las que siempre responden 501.
@@ -443,6 +459,59 @@ namespace SiMaVeh.Api.Contrato
             {
                 operacion.Responses["404"] = new OpenApiResponse { Description = "No existe una entidad con esa clave." };
             }
+        }
+
+        /// <summary>
+        /// Todas las operaciones OData requieren una cuenta autenticada; las de escritura, ademas, uno de los roles de la matriz de acceso.
+        /// </summary>
+        private void AplicarSeguridad(OpenApiOperation operacion, RutaAnalizada ruta, OperationType metodo)
+        {
+            RequiereAutenticacion(operacion);
+
+            if (ruta.Conjunto != null && metodo is OperationType.Post or OperationType.Put or OperationType.Patch or OperationType.Delete)
+            {
+                RequiereRoles(operacion, politicaAcceso.RolesConEscritura(ruta.Conjunto.Name));
+            }
+        }
+
+        /// <summary>
+        /// Declara el esquema bearer y la respuesta 401 en la operacion.
+        /// </summary>
+        internal static void RequiereAutenticacion(OpenApiOperation operacion)
+        {
+            operacion.Security =
+            [
+                new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = EsquemaSeguridad } }] = []
+                }
+            ];
+            operacion.Responses["401"] = new OpenApiResponse { Description = "Falta el token o no es valido (sesion vencida)." };
+        }
+
+        /// <summary>
+        /// Declara los roles que pueden ejecutar la operacion (extension x-simaveh-roles) y la respuesta 403.
+        /// </summary>
+        internal static void RequiereRoles(OpenApiOperation operacion, IEnumerable<string> roles)
+        {
+            var lista = new OpenApiArray();
+            lista.AddRange(roles.Select(r => new OpenApiString(r)));
+            operacion.Extensions[ExtensionRoles] = lista;
+            operacion.Responses["403"] = new OpenApiResponse { Description = "La cuenta no tiene un rol habilitado para esta operacion." };
+        }
+
+        /// <summary>
+        /// Esquema de seguridad bearer (JWT).
+        /// </summary>
+        internal static void AgregarEsquemaSeguridad(OpenApiDocument documento)
+        {
+            documento.Components.SecuritySchemes[EsquemaSeguridad] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "Token obtenido con POST /auth/login."
+            };
         }
 
         private static void QuitarParametros(OpenApiOperation operacion, Func<string, bool> criterio)
