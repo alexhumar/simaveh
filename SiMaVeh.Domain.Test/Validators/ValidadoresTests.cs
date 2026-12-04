@@ -67,9 +67,7 @@ namespace SiMaVeh.Domain.Test.Validators
                 I<Automovil>("Patente null", "Patente", e => e.Patente = null),
                 I<Automovil>("Patente vacia", "Patente", e => e.Patente = string.Empty),
                 I<Automovil>("AnioFabricacion 1890", "AnioFabricacion", e => e.AnioFabricacion = 1890),
-                I<Automovil>("Kilometraje negativo", "Kilometraje", e => e.Kilometraje = -1),
-                I<Automovil>("Sin ModeloVehiculo", "ModeloVehiculo", e => e.ModeloVehiculo = null),
-                I<Automovil>("Sin Usuario", "Usuario", e => e.Usuario = null)),
+                I<Automovil>("Kilometraje negativo", "Kilometraje", e => e.Kilometraje = -1)),
             ["CategoriaMarca"] = C(new ValidadorCategoriaMarca(), () => Crear.CategoriaMarca(), NombreObligatorio<CategoriaMarca>((e, v) => e.Nombre = v)),
             ["Direccion"] = C(new ValidadorDireccion(), () => Crear.Direccion(),
                 I<Direccion>("Calle null", "Calle", e => e.Calle = null),
@@ -193,6 +191,17 @@ namespace SiMaVeh.Domain.Test.Validators
             servicio.FechaFin = servicio.FechaInicio;
 
             Assert.True(new ValidadorServicioReparador().Validate(servicio).IsValid);
+        }
+
+        [Fact]
+        public void Validar_Automovil_SinModeloNiUsuario_EsValido()
+        {
+            //Las relaciones se asignan despues del alta ($ref), como en el resto de las entidades.
+            var automovil = Crear.Automovil();
+            automovil.ModeloVehiculo = null;
+            automovil.Usuario = null;
+
+            Assert.True(new ValidadorAutomovil().Validate(automovil).IsValid);
         }
 
         [Fact]

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.OData.Formatter;
 using Microsoft.AspNetCore.OData.Query;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Controllers.Parametrization.Interfaces;
+using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.DataAccess.Repository;
 using SiMaVeh.Domain.Models;
 using System;
@@ -19,8 +20,32 @@ namespace SiMaVeh.Api.Controllers
     /// </remarks>
     /// <param name="parameters"></param>
     /// <param name="repository"></param>
-    public class AutomovilesController(IControllerParameter parameters, IRepository<Automovil, long> repository) : GenericController<Automovil, long>(parameters, repository)
+    public class AutomovilesController(IControllerParameter parameters, IRepository<Automovil, long> repository, IAsignadorPropietario asignadorPropietario)
+        : GenericController<Automovil, long>(parameters, repository)
     {
+        /// <summary>
+        /// Crea un automovil. Si lo crea un Usuario, queda a su nombre (no puede crearlo para otro).
+        /// </summary>
+        public override async Task<IActionResult> Post([FromBody] Automovil entity)
+        {
+            if (entity != null)
+            {
+                var asignacion = await asignadorPropietario.AsignarAsync(entity);
+                if (!asignacion.EsExitosa)
+                {
+                    return BadRequest(asignacion.Errores);
+                }
+            }
+
+            return await base.Post(entity);
+        }
+
+        /// <summary>
+        /// Crea un service ya vinculado al automovil (POST /Automoviles(key)/ServiciosReparadores).
+        /// </summary>
+        public Task<IActionResult> PostToServiciosReparadores([FromODataUri] long key, [FromBody] ServicioReparador servicio) =>
+            CrearDesdePadreAsync(key, servicio, (automovil, nuevo) => automovil.Agregar(nuevo));
+
 
         #region properties
 

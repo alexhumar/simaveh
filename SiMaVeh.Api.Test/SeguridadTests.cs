@@ -165,41 +165,51 @@ namespace SiMaVeh.Api.Test
 
         #region Matriz de acceso y filtro
 
-        private static readonly string[] UsoDiario =
-            [EntitySet.Automovil, EntitySet.ServicioReparador, EntitySet.Mantenimiento, EntitySet.Telefono, EntitySet.Usuario];
-
-        public static TheoryData<string> ControllersOData() => new(
-            typeof(Startup).Assembly.GetTypes()
-                .Where(t => !t.IsAbstract && t.BaseType is { IsGenericType: true } b && b.GetGenericTypeDefinition() == typeof(GenericController<,>))
-                .Select(t => t.Name[..^"Controller".Length])
-                .OrderBy(n => n));
-
         [Theory]
-        [MemberData(nameof(ControllersOData))]
-        public void Politica_EscrituraSegunElEntitySet(string entitySet)
+        [InlineData(OperacionEntidad.Alta, EntitySet.Automovil, null, true)]
+        [InlineData(OperacionEntidad.Alta, EntitySet.ServicioReparador, null, false)]
+        [InlineData(OperacionEntidad.Alta, EntitySet.Mantenimiento, null, false)]
+        [InlineData(OperacionEntidad.Alta, EntitySet.Telefono, null, false)]
+        [InlineData(OperacionEntidad.Alta, EntitySet.Usuario, null, false)]
+        [InlineData(OperacionEntidad.Alta, EntitySet.Pais, null, false)]
+        [InlineData(OperacionEntidad.AltaDesdePadre, EntitySet.Automovil, EntitySet.ServicioReparador, true)]
+        [InlineData(OperacionEntidad.AltaDesdePadre, EntitySet.ServicioReparador, EntitySet.Mantenimiento, true)]
+        [InlineData(OperacionEntidad.AltaDesdePadre, EntitySet.Usuario, EntitySet.Telefono, true)]
+        [InlineData(OperacionEntidad.AltaDesdePadre, EntitySet.Usuario, EntitySet.Vehiculo, false)]
+        [InlineData(OperacionEntidad.AltaDesdePadre, EntitySet.Reparador, EntitySet.Telefono, false)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.Automovil, null, true)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.ServicioReparador, null, true)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.Mantenimiento, null, true)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.Telefono, null, true)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.Usuario, null, true)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.Reparador, null, false)]
+        [InlineData(OperacionEntidad.Modificacion, EntitySet.EntidadReparadora, null, false)]
+        [InlineData(OperacionEntidad.Baja, EntitySet.Automovil, null, true)]
+        [InlineData(OperacionEntidad.Baja, EntitySet.Telefono, null, true)]
+        [InlineData(OperacionEntidad.Baja, EntitySet.Usuario, null, false)]
+        [InlineData(OperacionEntidad.Baja, EntitySet.Moneda, null, false)]
+        [InlineData(OperacionEntidad.Modificacion, "NoExiste", null, false)]
+        public void Politica_RolesPorOperacion(OperacionEntidad operacion, string entitySet, string navegacion, bool usoDiario)
         {
-            var roles = new PoliticaAccesoEntidades().RolesConEscritura(entitySet);
+            var roles = new PoliticaAccesoEntidades().Roles(operacion, entitySet, navegacion);
 
-            var esperado = UsoDiario.Contains(entitySet) ? new[] { Roles.Administrador, Roles.Usuario } : [Roles.Administrador];
+            var esperado = usoDiario ? new[] { Roles.Administrador, Roles.Usuario } : [Roles.Administrador];
             Assert.Equal(esperado, roles);
-        }
-
-        [Fact]
-        public void Politica_EntitySetDesconocido_SoloAdministrador()
-        {
-            Assert.Equal([Roles.Administrador], new PoliticaAccesoEntidades().RolesConEscritura("NoExiste"));
         }
 
         [Fact]
         public void Politica_DevuelveListasDeSoloLectura()
         {
-            Assert.False(new PoliticaAccesoEntidades().RolesConEscritura(EntitySet.Pais) is string[]);
+            Assert.False(new PoliticaAccesoEntidades().Roles(OperacionEntidad.Alta, EntitySet.Pais) is string[]);
             Assert.False(Roles.Todos is string[]);
         }
 
         private static readonly Microsoft.OData.Edm.IEdmModel ModeloEdm = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
 
-        private static AuthorizationFilterContext Contexto(string entitySet, string metodo, params string[] roles)
+        /// <summary>
+        /// Contexto de autorizacion con la ruta OData real de <paramref name="ruta"/> (relativa a /simaveh, o null si no es OData).
+        /// </summary>
+        private static AuthorizationFilterContext Contexto(string ruta, string metodo, params string[] roles)
         {
             var claims = roles.Select(r => new Claim(ClaimsSeguridad.Rol, r)).Append(new Claim(JwtRegisteredClaimNames.Sub, "1"));
             var http = new DefaultHttpContext
@@ -207,28 +217,37 @@ namespace SiMaVeh.Api.Test
                 User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Prueba", JwtRegisteredClaimNames.Name, ClaimsSeguridad.Rol))
             };
             http.Request.Method = metodo;
-            if (entitySet != null)
+            if (ruta != null)
             {
-                http.ODataFeature().Path = new ODataPath(new EntitySetSegment(ModeloEdm.EntityContainer.FindEntitySet(entitySet)));
+                var raiz = new Uri($"http://localhost/{UriConstants.PrefijoRutaOData}/");
+                http.ODataFeature().Path = new ODataUriParser(ModeloEdm, raiz, new Uri(raiz, ruta)).ParsePath();
             }
 
             return new AuthorizationFilterContext(new ActionContext(http, new RouteData(), new ActionDescriptor()), new List<IFilterMetadata>());
         }
 
         [Theory]
-        [InlineData(EntitySet.Pais, "POST", Roles.Administrador, true)]
-        [InlineData(EntitySet.Pais, "POST", Roles.Usuario, false)]
-        [InlineData(EntitySet.Pais, "GET", Roles.Usuario, true)]
-        [InlineData(EntitySet.Automovil, "POST", Roles.Usuario, true)]
-        [InlineData(EntitySet.Automovil, "PATCH", Roles.Usuario, true)]
-        [InlineData(EntitySet.Mantenimiento, "DELETE", Roles.Usuario, true)]
-        [InlineData(EntitySet.EntidadReparadora, "PUT", Roles.Usuario, false)]
-        [InlineData(EntitySet.Reparador, "POST", Roles.Usuario, false)]
-        [InlineData(EntitySet.Direccion, "PATCH", Roles.Usuario, false)]
-        [InlineData(EntitySet.Moneda, "DELETE", Roles.Administrador, true)]
-        public async Task Filtro_AplicaLaMatrizSegunLaRutaOData(string entitySet, string metodo, string rol, bool permitido)
+        [InlineData("Paises", "POST", Roles.Administrador, true)]
+        [InlineData("Paises", "POST", Roles.Usuario, false)]
+        [InlineData("Paises", "GET", Roles.Usuario, true)]
+        [InlineData("Automoviles", "POST", Roles.Usuario, true)]
+        [InlineData("Automoviles(1)", "PATCH", Roles.Usuario, true)]
+        [InlineData("Mantenimientos(1)", "DELETE", Roles.Usuario, true)]
+        [InlineData("ServiciosReparadores", "POST", Roles.Usuario, false)]
+        [InlineData("Automoviles(1)/ServiciosReparadores", "POST", Roles.Usuario, true)]
+        [InlineData("ServiciosReparadores(1)/Mantenimientos", "POST", Roles.Usuario, true)]
+        [InlineData("Usuarios(1)/Telefonos", "POST", Roles.Usuario, true)]
+        [InlineData("Reparadores(1)/Telefonos", "POST", Roles.Usuario, false)]
+        [InlineData("Usuarios", "POST", Roles.Usuario, false)]
+        [InlineData("Usuarios(1)", "PATCH", Roles.Usuario, true)]
+        [InlineData("Usuarios(1)", "DELETE", Roles.Usuario, false)]
+        [InlineData("Automoviles(1)/Usuario/$ref", "PUT", Roles.Usuario, true)]
+        [InlineData("Marcas(1)/Categorias/$ref", "POST", Roles.Usuario, false)]
+        [InlineData("EntidadesReparadoras(1)", "PUT", Roles.Usuario, false)]
+        [InlineData("Monedas('ARS')", "DELETE", Roles.Administrador, true)]
+        public async Task Filtro_AplicaLaMatrizSegunLaOperacionDeLaRuta(string ruta, string metodo, string rol, bool permitido)
         {
-            var contexto = Contexto(entitySet, metodo, rol);
+            var contexto = Contexto(ruta, metodo, rol);
 
             await new FiltroAccesoEntidades(new PoliticaAccesoEntidades()).OnAuthorizationAsync(contexto);
 

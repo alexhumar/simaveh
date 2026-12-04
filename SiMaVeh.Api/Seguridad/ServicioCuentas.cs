@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SiMaVeh.Api.Constants;
@@ -22,7 +23,8 @@ namespace SiMaVeh.Api.Seguridad
         SiMaVehIdentidadContext contexto,
         IRepository<Usuario, long> usuarios,
         ICuentaActual cuentaActual,
-        IValidadorSesion validadorSesion) : IServicioCuentas
+        IValidadorSesion validadorSesion,
+        IValidator<Usuario> validadorUsuario) : IServicioCuentas
     {
         /// <inheritdoc/>
         public async Task<CuentaDto> ADtoAsync(Cuenta cuenta)
@@ -61,21 +63,25 @@ namespace SiMaVeh.Api.Seguridad
             if (string.IsNullOrEmpty(solicitud?.Password)) errores.Add(MensajesSeguridad.PasswordObligatoria);
             ValidarRol(solicitud?.Rol, errores);
             await ValidarUsuarioVinculadoAsync(solicitud?.UsuarioId, null, errores);
+            await ValidarVinculoAsync(solicitud?.Rol, solicitud?.UsuarioId, solicitud?.NuevoUsuario, errores);
             if (errores.Count > 0)
             {
                 return ResultadoOperacion<CuentaDto>.Invalida(errores);
             }
 
+            //El Usuario nuevo vive en otro contexto (dominio): si la cuenta no se crea, se borra (compensacion).
+            var nuevoUsuario = await CrearUsuarioAsync(solicitud.NuevoUsuario);
             var cuenta = new Cuenta
             {
                 UserName = solicitud.Usuario.Trim(),
                 Email = Normalizar(solicitud.Email),
-                UsuarioId = solicitud.UsuarioId,
+                UsuarioId = nuevoUsuario?.Id ?? solicitud.UsuarioId,
                 DebeCambiarPassword = true
             };
             var resultado = await userManager.CreateAsync(cuenta, solicitud.Password);
             if (!resultado.Succeeded)
             {
+                await DescartarUsuarioAsync(nuevoUsuario);
                 return ResultadoOperacion<CuentaDto>.Invalida(Errores(resultado));
             }
             await userManager.AddToRoleAsync(cuenta, solicitud.Rol);
@@ -95,6 +101,7 @@ namespace SiMaVeh.Api.Seguridad
             var errores = new List<string>();
             ValidarRol(solicitud?.Rol, errores);
             await ValidarUsuarioVinculadoAsync(solicitud?.UsuarioId, cuenta.Id, errores);
+            await ValidarVinculoAsync(solicitud?.Rol, solicitud?.UsuarioId, solicitud?.NuevoUsuario, errores);
             if (errores.Count > 0)
             {
                 return ResultadoOperacion<CuentaDto>.Invalida(errores);
@@ -103,7 +110,6 @@ namespace SiMaVeh.Api.Seguridad
             var rolesActuales = await userManager.GetRolesAsync(cuenta);
             var bloqueadaPorAdministrador = cuenta.LockoutEnd == DateTimeOffset.MaxValue;
             var cambiaRol = !rolesActuales.SequenceEqual([solicitud.Rol]);
-            var afectaSesion = cambiaRol || bloqueadaPorAdministrador != solicitud.Bloqueada || cuenta.UsuarioId != solicitud.UsuarioId;
 
             var dejaDeSerAdministradorActivo = await EsAdministradorActivoAsync(cuenta)
                 && (solicitud.Rol != Roles.Administrador || solicitud.Bloqueada);
@@ -111,6 +117,10 @@ namespace SiMaVeh.Api.Seguridad
             {
                 return ResultadoOperacion<CuentaDto>.Invalida(MensajesSeguridad.UltimoAdministrador);
             }
+
+            var nuevoUsuario = await CrearUsuarioAsync(solicitud.NuevoUsuario);
+            var usuarioId = nuevoUsuario?.Id ?? solicitud.UsuarioId;
+            var afectaSesion = cambiaRol || bloqueadaPorAdministrador != solicitud.Bloqueada || cuenta.UsuarioId != usuarioId;
 
             //Datos, roles y security stamp se guardan juntos o no se guarda nada. La estrategia de ejecucion envuelve la
             //transaccion porque el contexto usa EnableRetryOnFailure (un reintento repite la transaccion entera).
@@ -120,7 +130,7 @@ namespace SiMaVeh.Api.Seguridad
                 await using var transaccion = await contexto.Database.BeginTransactionAsync();
 
                 cuenta.Email = Normalizar(solicitud.Email);
-                cuenta.UsuarioId = solicitud.UsuarioId;
+                cuenta.UsuarioId = usuarioId;
                 cuenta.LockoutEnabled = true;
                 cuenta.LockoutEnd = solicitud.Bloqueada ? DateTimeOffset.MaxValue : null;
                 var pasos = new List<Func<Task<IdentityResult>>> { () => userManager.UpdateAsync(cuenta) };
@@ -150,6 +160,7 @@ namespace SiMaVeh.Api.Seguridad
 
             if (!resultado.Succeeded)
             {
+                await DescartarUsuarioAsync(nuevoUsuario);
                 return ResultadoOperacion<CuentaDto>.Invalida(Errores(resultado));
             }
 
@@ -223,6 +234,55 @@ namespace SiMaVeh.Api.Seguridad
         private static string Normalizar(string email) => string.IsNullOrWhiteSpace(email) ? null : email.Trim();
 
         private static IReadOnlyList<string> Errores(IdentityResult resultado) => resultado.Errors.Select(e => e.Description).ToList();
+
+        /// <summary>
+        /// Rol Usuario: tiene que quedar vinculada a un Usuario (existente o nuevo), no a ambos. El nuevo se valida con
+        /// el validador del dominio.
+        /// </summary>
+        private async Task ValidarVinculoAsync(string rol, long? usuarioId, SolicitudNuevoUsuario nuevo, List<string> errores)
+        {
+            if (usuarioId != null && nuevo != null)
+            {
+                errores.Add(MensajesSeguridad.VinculoDoble);
+                return;
+            }
+            if (rol == Roles.Usuario && usuarioId == null && nuevo == null)
+            {
+                errores.Add(MensajesSeguridad.RolUsuarioRequiereVinculo);
+            }
+            if (nuevo != null)
+            {
+                var validacion = await validadorUsuario.ValidateAsync(AUsuario(nuevo));
+                errores.AddRange(validacion.Errors.Select(e => e.ErrorMessage));
+            }
+        }
+
+        private async Task<Usuario> CrearUsuarioAsync(SolicitudNuevoUsuario nuevo)
+        {
+            if (nuevo == null)
+            {
+                return null;
+            }
+
+            var usuario = AUsuario(nuevo);
+            await usuarios.AddAsync(usuario);
+            return usuario;
+        }
+
+        private async Task DescartarUsuarioAsync(Usuario usuario)
+        {
+            if (usuario != null)
+            {
+                await usuarios.RemoveAsync(usuario);
+            }
+        }
+
+        private static Usuario AUsuario(SolicitudNuevoUsuario nuevo) => new()
+        {
+            Nombre = nuevo.Nombre?.Trim(),
+            Apellido = nuevo.Apellido?.Trim(),
+            NumeroDocumento = nuevo.NumeroDocumento?.Trim()
+        };
 
         private static void ValidarRol(string rol, List<string> errores)
         {

@@ -1,4 +1,5 @@
-﻿using SiMaVeh.DataAccess.Model;
+﻿using SiMaVeh.DataAccess.Extensions;
+using SiMaVeh.DataAccess.Model;
 using SiMaVeh.Domain.Models;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,7 +33,8 @@ namespace SiMaVeh.DataAccess.Repository
         /// <inheritdoc/>
         public async Task<TBe> FindAsync(TBeId key)
         {
-            return await context.Set<TBe>().FindAsync(key);
+            //Consulta (no DbSet.FindAsync) para que siempre apliquen los filtros globales de propiedad.
+            return await context.Set<TBe>().BuscarPorClaveAsync(key);
         }
 
         /// <inheritdoc/>

@@ -46,11 +46,23 @@ namespace SiMaVeh.Api.Test
         private static async Task<JsonElement> Json(HttpResponseMessage respuesta) =>
             JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync(Ct)).RootElement;
 
+        /// <summary>
+        /// Crea una cuenta. Con rol Usuario y sin usuarioId, crea tambien su Usuario del dominio (el vinculo es obligatorio).
+        /// </summary>
         private static async Task<long> CrearCuentaAsync(HttpClient admin, string usuario, string rol, long? usuarioId = null)
         {
-            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario, password = "clave1234", rol, usuarioId }, Ct);
+            object cuerpo = rol == Roles.Usuario && usuarioId == null
+                ? new { usuario, password = "clave1234", rol, nuevoUsuario = new { nombre = usuario, apellido = "Prueba", numeroDocumento = $"{usuario}-doc" } }
+                : new { usuario, password = "clave1234", rol, usuarioId };
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", cuerpo, Ct);
             Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
             return (await Json(respuesta)).GetProperty("id").GetInt64();
+        }
+
+        private static async Task<long?> UsuarioIdDeAsync(HttpClient admin, long cuentaId)
+        {
+            var usuarioId = (await Json(await admin.GetAsync($"/auth/cuentas/{cuentaId}", Ct))).GetProperty("usuarioId");
+            return usuarioId.ValueKind == JsonValueKind.Null ? null : usuarioId.GetInt64();
         }
 
         #region Administrador inicial
@@ -208,15 +220,15 @@ namespace SiMaVeh.Api.Test
         {
             using var host = await HostInicializadoAsync();
             var admin = await ClienteLogueadoAsync(host, "admin", "admin");
-            ((HostDePrueba.UsuariosDePrueba)host.Services.GetRequiredService<IRepository<Usuario, long>>()).Agregar(42);
+            var usuarioId = await host.CrearUsuarioAsync();
 
-            var id = await CrearCuentaAsync(admin, "ana", Roles.Usuario, usuarioId: 42);
+            var id = await CrearCuentaAsync(admin, "ana", Roles.Usuario, usuarioId);
 
             var login = await LoginAsync(host.GetTestClient(), "ana", "clave1234");
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
             var cuenta = (await Json(login)).GetProperty("cuenta");
             Assert.Equal(id, cuenta.GetProperty("id").GetInt64());
-            Assert.Equal(42, cuenta.GetProperty("usuarioId").GetInt64());
+            Assert.Equal(usuarioId, cuenta.GetProperty("usuarioId").GetInt64());
             Assert.Equal([Roles.Usuario], cuenta.GetProperty("roles").EnumerateArray().Select(r => r.GetString()));
             Assert.True(cuenta.GetProperty("debeCambiarPassword").GetBoolean());
 
@@ -245,14 +257,14 @@ namespace SiMaVeh.Api.Test
         {
             using var host = await HostInicializadoAsync();
             var admin = await ClienteLogueadoAsync(host, "admin", "admin");
-            ((HostDePrueba.UsuariosDePrueba)host.Services.GetRequiredService<IRepository<Usuario, long>>()).Agregar(42);
-            await CrearCuentaAsync(admin, "ana", Roles.Usuario, usuarioId: 42);
+            var usuarioId = await host.CrearUsuarioAsync();
+            await CrearCuentaAsync(admin, "ana", Roles.Usuario, usuarioId);
 
-            var duplicada = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "ana", password = "clave1234", rol = Roles.Usuario }, Ct);
-            var vinculado = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "bea", password = "clave1234", rol = Roles.Usuario, usuarioId = 42 }, Ct);
+            var duplicada = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "ana", password = "clave1234", rol = Roles.Administrador }, Ct);
+            var vinculado = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "bea", password = "clave1234", rol = Roles.Usuario, usuarioId }, Ct);
 
             Assert.Contains("Ya existe una cuenta con el usuario 'ana'.", (await Json(duplicada)).EnumerateArray().Select(m => m.GetString()));
-            Assert.Contains("El Usuario 42 ya está vinculado a otra cuenta.", (await Json(vinculado)).EnumerateArray().Select(m => m.GetString()));
+            Assert.Contains($"El Usuario {usuarioId} ya está vinculado a otra cuenta.", (await Json(vinculado)).EnumerateArray().Select(m => m.GetString()));
         }
 
         [Fact]
@@ -262,7 +274,7 @@ namespace SiMaVeh.Api.Test
             var admin = await ClienteLogueadoAsync(host, "admin", "admin");
             var id = await CrearCuentaAsync(admin, "ana", Roles.Usuario);
 
-            var bloqueo = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Usuario, bloqueada = true }, Ct);
+            var bloqueo = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Usuario, bloqueada = true, usuarioId = await UsuarioIdDeAsync(admin, id) }, Ct);
 
             Assert.Equal(HttpStatusCode.OK, bloqueo.StatusCode);
             Assert.True((await Json(bloqueo)).GetProperty("bloqueada").GetBoolean());
@@ -288,10 +300,11 @@ namespace SiMaVeh.Api.Test
             var admin = await ClienteLogueadoAsync(host, "admin", "admin");
             var idAdmin = (await Json(await admin.GetAsync("/auth/me", Ct))).GetProperty("id").GetInt64();
 
-            var degradar = await admin.PutAsJsonAsync($"/auth/cuentas/{idAdmin}", new { rol = Roles.Usuario, bloqueada = false }, Ct);
+            var degradar = await admin.PutAsJsonAsync($"/auth/cuentas/{idAdmin}", new { rol = Roles.Usuario, bloqueada = false, usuarioId = await host.CrearUsuarioAsync() }, Ct);
             var bloquear = await admin.PutAsJsonAsync($"/auth/cuentas/{idAdmin}", new { rol = Roles.Administrador, bloqueada = true }, Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, degradar.StatusCode);
+            Assert.Contains("Tiene que quedar al menos un administrador activo.", (await Json(degradar)).EnumerateArray().Select(m => m.GetString()));
             Assert.Equal(HttpStatusCode.BadRequest, bloquear.StatusCode);
         }
 
@@ -322,6 +335,121 @@ namespace SiMaVeh.Api.Test
 
             Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/auth/cuentas/{id}", Ct)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/auth/cuentas/{id}", Ct)).StatusCode);
+        }
+
+        #endregion
+
+        #region Vinculo con un Usuario del dominio
+
+        private static Task<int> CantidadUsuariosAsync(IHost host) =>
+            host.EnDominioAsync(ctx => Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(ctx.Usuarios, Ct));
+
+        [Fact]
+        public async Task RolUsuario_SinVinculo_400()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "ana", password = "clave1234", rol = Roles.Usuario }, Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Contains(MensajesSeguridad.RolUsuarioRequiereVinculo, (await Json(respuesta)).EnumerateArray().Select(m => m.GetString()));
+        }
+
+        [Fact]
+        public async Task RolUsuario_ConNuevoUsuario_LoCreaYLoVincula()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new
+            {
+                usuario = "ana",
+                password = "clave1234",
+                rol = Roles.Usuario,
+                nuevoUsuario = new { nombre = "Ana", apellido = "Prueba", numeroDocumento = "30111222" }
+            }, Ct);
+
+            Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+            var usuarioId = (await Json(respuesta)).GetProperty("usuarioId").GetInt64();
+            var nombre = await host.EnDominioAsync(async ctx => (await ctx.Usuarios.FindAsync([usuarioId], Ct)).Nombre);
+            Assert.Equal("Ana", nombre);
+        }
+
+        [Fact]
+        public async Task RolUsuario_ExistenteYNuevoALaVez_400()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+            var usuarioId = await host.CrearUsuarioAsync();
+
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new
+            {
+                usuario = "ana",
+                password = "clave1234",
+                rol = Roles.Usuario,
+                usuarioId,
+                nuevoUsuario = new { nombre = "Ana", apellido = "Prueba", numeroDocumento = "1" }
+            }, Ct);
+
+            Assert.Contains(MensajesSeguridad.VinculoDoble, (await Json(respuesta)).EnumerateArray().Select(m => m.GetString()));
+        }
+
+        [Fact]
+        public async Task RolUsuario_NuevoUsuarioInvalido_400SinCrearlo()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new
+            {
+                usuario = "ana",
+                password = "clave1234",
+                rol = Roles.Usuario,
+                nuevoUsuario = new { nombre = "", apellido = "Prueba", numeroDocumento = "1" }
+            }, Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(0, await CantidadUsuariosAsync(host));
+        }
+
+        [Fact]
+        public async Task SiLaCuentaFalla_ElUsuarioNuevoSeDescarta()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+
+            //Contrasena que no cumple la politica: Identity la rechaza despues de crear el Usuario del dominio.
+            var respuesta = await admin.PostAsJsonAsync("/auth/cuentas", new
+            {
+                usuario = "ana",
+                password = "corta",
+                rol = Roles.Usuario,
+                nuevoUsuario = new { nombre = "Ana", apellido = "Prueba", numeroDocumento = "1" }
+            }, Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(0, await CantidadUsuariosAsync(host));
+        }
+
+        [Fact]
+        public async Task PasarARolUsuario_ExigeVinculo()
+        {
+            using var host = await HostInicializadoAsync();
+            var admin = await ClienteLogueadoAsync(host, "admin", "admin");
+            var id = await CrearCuentaAsync(admin, "otro", Roles.Administrador);
+
+            var sinVinculo = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Usuario, bloqueada = false }, Ct);
+            var conNuevo = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new
+            {
+                rol = Roles.Usuario,
+                bloqueada = false,
+                nuevoUsuario = new { nombre = "Otro", apellido = "Prueba", numeroDocumento = "2" }
+            }, Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, sinVinculo.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, conNuevo.StatusCode);
+            Assert.NotEqual(JsonValueKind.Null, (await Json(conNuevo)).GetProperty("usuarioId").ValueKind);
         }
 
         #endregion

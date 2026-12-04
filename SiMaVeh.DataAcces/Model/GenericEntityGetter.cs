@@ -1,4 +1,5 @@
-﻿using SiMaVeh.DataAccess.Model.Interfaces;
+﻿using SiMaVeh.DataAccess.Extensions;
+using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
 using System.Threading.Tasks;
 
@@ -21,7 +22,8 @@ namespace SiMaVeh.DataAccess.Model
         /// <returns>La entidad o null</returns>
         public async Task<TBe> TryGetEntity<TBe, TBeId>(TBeId key) where TBe : DomainMember<TBeId>
         {
-            return await context.Set<TBe>().FindAsync(key);
+            //Consulta (no FindAsync) para que siempre apliquen los filtros globales de propiedad.
+            return await context.Set<TBe>().BuscarPorClaveAsync(key);
         }
     }
 }

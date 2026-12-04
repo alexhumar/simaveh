@@ -29,6 +29,7 @@ namespace SiMaVeh.Api.Contrato
         private const string EsquemaAltaCuenta = "SolicitudAltaCuenta";
         private const string EsquemaModificacionCuenta = "SolicitudModificacionCuenta";
         private const string EsquemaRestablecerPassword = "SolicitudRestablecerPassword";
+        private const string EsquemaNuevoUsuario = "SolicitudNuevoUsuario";
 
         private static readonly string Auth = $"/{UriConstants.Auth}";
         private static readonly string Cuentas = $"/{UriConstants.AuthCuentas}";
@@ -160,6 +161,12 @@ namespace SiMaVeh.Api.Contrato
         {
             static OpenApiSchema Texto(bool nullable = false) => new() { Type = "string", Nullable = nullable };
             static OpenApiSchema Rol() => new() { Type = "string", Enum = [.. Roles.Todos.Select(r => new OpenApiString(r))] };
+            //Con rol Usuario hay que indicar usuarioId (existente) o nuevoUsuario (se crea en el mismo paso), no ambos.
+            static OpenApiSchema NuevoUsuario() => new()
+            {
+                Reference = new OpenApiReference { Type = ReferenceType.Schema, Id = EsquemaNuevoUsuario },
+                Nullable = true
+            };
             static OpenApiSchema IdUsuario() => new() { Type = "integer", Format = "int64", Nullable = true, Description = "Id del Usuario del dominio vinculado." };
 
             esquemas[EsquemaCuenta] = Objeto(new()
@@ -190,7 +197,8 @@ namespace SiMaVeh.Api.Contrato
                 ["email"] = Texto(nullable: true),
                 ["password"] = Texto(),
                 ["rol"] = Rol(),
-                ["usuarioId"] = IdUsuario()
+                ["usuarioId"] = IdUsuario(),
+                ["nuevoUsuario"] = NuevoUsuario()
             }, "usuario", "password", "rol");
 
             esquemas[EsquemaModificacionCuenta] = Objeto(new()
@@ -198,8 +206,16 @@ namespace SiMaVeh.Api.Contrato
                 ["email"] = Texto(nullable: true),
                 ["rol"] = Rol(),
                 ["bloqueada"] = new() { Type = "boolean" },
-                ["usuarioId"] = IdUsuario()
+                ["usuarioId"] = IdUsuario(),
+                ["nuevoUsuario"] = NuevoUsuario()
             }, "rol", "bloqueada");
+
+            esquemas[EsquemaNuevoUsuario] = Objeto(new()
+            {
+                ["nombre"] = Texto(),
+                ["apellido"] = Texto(),
+                ["numeroDocumento"] = Texto()
+            }, "nombre", "apellido", "numeroDocumento");
 
             esquemas[EsquemaRestablecerPassword] = Objeto(new() { ["password"] = Texto() }, "password");
         }

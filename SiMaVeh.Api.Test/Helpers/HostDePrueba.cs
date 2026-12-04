@@ -1,3 +1,5 @@
+using FluentValidation.AspNetCore;
+using Lamar.Microsoft.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -10,21 +12,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
-using SiMaVeh.Api.Contrato;
-using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Extensions;
 using SiMaVeh.Api.Model;
 using SiMaVeh.Api.Seguridad;
 using SiMaVeh.Api.Seguridad.Interfaces;
-using SiMaVeh.Api.Utils;
-using SiMaVeh.Api.Utils.Interfaces;
+using SiMaVeh.DataAccess;
+using SiMaVeh.DataAccess.Model;
 using SiMaVeh.DataAccess.Model.Identidad;
 using SiMaVeh.DataAccess.Repository;
+using SiMaVeh.Domain;
 using SiMaVeh.Domain.BusinessLogic.Entities;
 using SiMaVeh.Domain.Models;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
@@ -32,8 +32,9 @@ using System.Threading.Tasks;
 namespace SiMaVeh.Api.Test.Helpers
 {
     /// <summary>
-    /// Host en memoria con la misma configuracion de MVC/OData y de seguridad que Startup, sin base de datos de dominio.
-    /// Las cuentas (Identity) usan EF InMemory.
+    /// Host en memoria con la misma configuracion que Startup: contenedor Lamar con los registries reales
+    /// (Api, Domain, DataAccess), MVC/OData, seguridad y validacion. Las bases (dominio e Identity) son EF InMemory,
+    /// vacias y propias de cada host. No usa MySQL ni aplica migraciones.
     /// </summary>
     public static class HostDePrueba
     {
@@ -50,7 +51,7 @@ namespace SiMaVeh.Api.Test.Helpers
         public static async Task<IHost> CrearAsync(IDictionary<string, string> configuracion = null, string entorno = null)
         {
             var edmModel = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
-            var baseIdentidad = $"identidad-{Guid.NewGuid()}";
+            var sufijo = Guid.NewGuid().ToString();
             var valores = new Dictionary<string, string> { [$"{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Clave)}"] = ClaveJwt };
             foreach (var (clave, valor) in configuracion ?? new Dictionary<string, string>())
             {
@@ -64,20 +65,24 @@ namespace SiMaVeh.Api.Test.Helpers
             }
 
             return await builder
+                .UseLamar((_, registry) =>
+                {
+                    registry.IncludeRegistry<ApiRegistry>();
+                    registry.IncludeRegistry<DomainRegistry>();
+                    registry.IncludeRegistry<DataAccessRegistry>();
+                })
                 .ConfigureAppConfiguration(c => c.AddInMemoryCollection(valores))
                 .ConfigureWebHost(web => web
                     .UseTestServer()
                     .ConfigureServices((contexto, services) =>
                     {
                         services.AddSingleton<IEdmModel>(edmModel);
-                        services.AddSingleton<IInformacionVersion, InformacionVersion>();
-                        services.AddSingleton<IGeneradorContratoOpenApi, GeneradorContratoOpenApi>();
-                        services.AddSingleton<IDescriptorSeguridadContrato, DescriptorSeguridadContrato>();
-                        services.AddSingleton<IDescriptorContratoAutenticacion, DescriptorContratoAutenticacion>();
-                        services.AddSingleton<IRepository<Usuario, long>, UsuariosDePrueba>();
+                        services.AddDbContext<SiMaVehContext>(o => o
+                            .UseLazyLoadingProxies()
+                            .UseInMemoryDatabase($"dominio-{sufijo}"));
                         //InMemory no tiene transacciones: se ignoran (ServicioCuentas usa una al modificar cuentas).
                         services.AddDbContext<SiMaVehIdentidadContext>(o => o
-                            .UseInMemoryDatabase(baseIdentidad)
+                            .UseInMemoryDatabase($"identidad-{sufijo}")
                             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                         services.AgregarSeguridad(contexto.Configuration);
                         services.AddControllers(o =>
@@ -89,6 +94,7 @@ namespace SiMaVeh.Api.Test.Helpers
                             //El MetadataController de OData vive en su propio ensamblado y hay que registrarlo para que $metadata responda.
                             .AddApplicationPart(typeof(Microsoft.AspNetCore.OData.Routing.Controllers.MetadataController).Assembly)
                             .AddOData(o => o.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel));
+                        services.AddFluentValidationAutoValidation();
                     })
                     .Configure(app =>
                     {
@@ -111,15 +117,38 @@ namespace SiMaVeh.Api.Test.Helpers
         }
 
         /// <summary>
+        /// Crea un Usuario del dominio (sin restriccion de alcance: fuera de un pedido HTTP) y devuelve su Id.
+        /// </summary>
+        public static async Task<long> CrearUsuarioAsync(this IHost host, string nombre = "Ana")
+        {
+            using var scope = host.Services.CreateScope();
+            var usuario = new Usuario { Nombre = nombre, Apellido = "Prueba", NumeroDocumento = Guid.NewGuid().ToString("N")[..8] };
+            await scope.ServiceProvider.GetRequiredService<IRepository<Usuario, long>>().AddAsync(usuario);
+            return usuario.Id;
+        }
+
+        /// <summary>
+        /// Ejecuta una accion sobre el contexto del dominio, sin restriccion de alcance (para preparar datos o verificar).
+        /// </summary>
+        public static async Task<T> EnDominioAsync<T>(this IHost host, Func<SiMaVehContext, Task<T>> accion)
+        {
+            using var scope = host.Services.CreateScope();
+            return await accion(scope.ServiceProvider.GetRequiredService<SiMaVehContext>());
+        }
+
+        /// <summary>
         /// Crea una cuenta real con los roles indicados (sin contrasena) y devuelve un token para ella, sin pasar por el
         /// login. Tiene que ser una cuenta existente: la API rechaza tokens de cuentas inexistentes o con otro security stamp.
         /// </summary>
-        public static async Task<string> TokenAsync(this IHost host, params string[] roles)
+        /// <param name="host">Host.</param>
+        /// <param name="usuarioId">Usuario del dominio vinculado (el alcance de los datos propios), o null.</param>
+        /// <param name="roles">Roles de la cuenta.</param>
+        public static async Task<string> TokenAsync(this IHost host, long? usuarioId, params string[] roles)
         {
             await host.InicializarIdentidadAsync();
             using var scope = host.Services.CreateScope();
             var userManager = scope.ServiceProvider.GetRequiredService<UserManager<Cuenta>>();
-            var cuenta = new Cuenta { UserName = $"prueba-{Guid.NewGuid():N}" };
+            var cuenta = new Cuenta { UserName = $"prueba-{Guid.NewGuid():N}", UsuarioId = usuarioId };
             await userManager.CreateAsync(cuenta);
             foreach (var rol in roles)
             {
@@ -130,35 +159,18 @@ namespace SiMaVeh.Api.Test.Helpers
         }
 
         /// <summary>
-        /// Cliente HTTP autenticado con una cuenta de prueba de los roles indicados.
+        /// Cliente HTTP autenticado con una cuenta de prueba de los roles indicados, sin Usuario vinculado.
         /// </summary>
-        public static async Task<HttpClient> ClienteConAsync(this IHost host, params string[] roles)
-        {
-            var cliente = host.GetTestClient();
-            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await host.TokenAsync(roles));
-            return cliente;
-        }
+        public static Task<HttpClient> ClienteConAsync(this IHost host, params string[] roles) => host.ClienteConAsync(null, roles);
 
         /// <summary>
-        /// Repositorio de Usuarios del dominio para los tests de cuentas (sin base de datos).
+        /// Cliente HTTP autenticado con una cuenta de prueba vinculada al Usuario indicado.
         /// </summary>
-        public class UsuariosDePrueba : IRepository<Usuario, long>
+        public static async Task<HttpClient> ClienteConAsync(this IHost host, long? usuarioId, params string[] roles)
         {
-            private readonly Dictionary<long, Usuario> usuarios = [];
-
-            public void Agregar(long id) => usuarios[id] = new Usuario { Id = id };
-
-            public Task<int> AddAsync(Usuario element) { usuarios[element.Id] = element; return Task.FromResult(1); }
-
-            public IQueryable<Usuario> GetQueryable() => usuarios.Values.AsQueryable();
-
-            public Task<Usuario> FindAsync(long key) => Task.FromResult(usuarios.GetValueOrDefault(key));
-
-            public Task<int> RemoveAsync(Usuario element) => Task.FromResult(usuarios.Remove(element.Id) ? 1 : 0);
-
-            public Task<int> UpdateAsync(Usuario element) => Task.FromResult(1);
-
-            public Task<int> SaveChangesAsync() => Task.FromResult(0);
+            var cliente = host.GetTestClient();
+            cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await host.TokenAsync(usuarioId, roles));
+            return cliente;
         }
     }
 }

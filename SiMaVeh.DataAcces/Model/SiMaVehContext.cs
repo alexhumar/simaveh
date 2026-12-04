@@ -1,20 +1,41 @@
 using Microsoft.EntityFrameworkCore;
 using SiMaVeh.DataAccess.DataSeed;
 using SiMaVeh.DataAccess.Model.ConfiguradoresContext.Interfaces;
+using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
 
 namespace SiMaVeh.DataAccess.Model
 {
     public class SiMaVehContext(DbContextOptions<SiMaVehContext> options,
         IDataSeeder dataSeeder,
-        IConfiguradorSiMaVehContext configuradorSiMaVehContext) : DbContext(options)
+        IConfiguradorSiMaVehContext configuradorSiMaVehContext,
+        IConfiguradorFiltrosPropiedad configuradorFiltrosPropiedad,
+        IAlcanceDatos alcanceDatos) : DbContext(options)
     {
+        /// <summary>
+        /// Valor de <see cref="AlcanceUsuarioId"/> cuando no hay Usuario vinculado: no coincide con ningun Id.
+        /// </summary>
+        public const long SinUsuario = -1;
+
         private readonly IConfiguradorSiMaVehContext configuradorSiMaVehContext = configuradorSiMaVehContext;
+        private readonly IConfiguradorFiltrosPropiedad configuradorFiltrosPropiedad = configuradorFiltrosPropiedad;
         private readonly IDataSeeder dataSeeder = dataSeeder;
+        private readonly IAlcanceDatos alcanceDatos = alcanceDatos;
+
+        /// <summary>
+        /// Ve todo (administrador o proceso interno). Lo leen los filtros globales de propiedad en cada consulta.
+        /// </summary>
+        public bool AlcanceSinRestriccion => alcanceDatos.SinRestriccion;
+
+        /// <summary>
+        /// Usuario cuyos datos se ven (o <see cref="SinUsuario"/>). Lo leen los filtros globales de propiedad.
+        /// </summary>
+        public long AlcanceUsuarioId => alcanceDatos.UsuarioId ?? SinUsuario;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
             configuradorSiMaVehContext.Configurar(builder);
+            configuradorFiltrosPropiedad.Configurar(builder, this);
             dataSeeder.SeedData(builder);
         }
 

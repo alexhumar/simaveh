@@ -17,10 +17,12 @@ namespace SiMaVeh.Domain.Validators
                 .GreaterThan(1890);
             RuleFor(x => x.Kilometraje)
                 .GreaterThanOrEqualTo(0);
-            RuleFor(x => x.ModeloVehiculo)
-                .NotNull();
-            RuleFor(x => x.Usuario)
-                .NotNull();
+            //Como en el resto de los validadores, las referencias a otras entidades no se exigen al crear: la API las
+            //asigna despues del alta ($ref). El dueno igual queda garantizado: si crea un Usuario, la API lo asigna sola.
+            // RuleFor(x => x.ModeloVehiculo)
+            //     .NotNull();
+            // RuleFor(x => x.Usuario)
+            //     .NotNull();
         }
     }
 }

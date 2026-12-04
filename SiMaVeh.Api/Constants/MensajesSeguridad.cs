@@ -15,5 +15,8 @@ namespace SiMaVeh.Api.Constants
         public const string UsuarioYaVinculado = "El Usuario {0} ya está vinculado a otra cuenta.";
         public const string UltimoAdministrador = "Tiene que quedar al menos un administrador activo.";
         public const string BorrarCuentaPropia = "No se puede borrar la cuenta propia.";
+        public const string CuentaSinUsuarioVinculado = "La cuenta no está vinculada a un Usuario: pedile a un administrador que la vincule.";
+        public const string RolUsuarioRequiereVinculo = "Una cuenta con rol Usuario tiene que estar vinculada a un Usuario existente o a uno nuevo.";
+        public const string VinculoDoble = "Indicar un Usuario existente o uno nuevo, no ambos.";
     }
 }

@@ -39,5 +39,14 @@ namespace SiMaVeh.Api.Utils
 
             return default;
         }
+
+        /// <inheritdoc/>
+        public string GetEntitySetFromRelatedEntityUri(Uri uri)
+        {
+            var oDataUriParser = new ODataUriParser(edmModel,
+                new Uri($"{uri.Scheme}://{uri.Host}:{uri.Port}/{UriConstants.PrefijoRutaOData}/"), uri);
+
+            return (oDataUriParser.ParsePath().FirstSegment as EntitySetSegment)?.EntitySet.Name;
+        }
     }
 }

@@ -77,6 +77,14 @@ namespace SiMaVeh.Api.Test
         [InlineData("/Automoviles", OperationType.Post, true)]
         [InlineData("/Mantenimientos({Id})", OperationType.Delete, true)]
         [InlineData("/ServiciosReparadores({Id})/{navigationProperty}/$ref", OperationType.Put, true)]
+        [InlineData("/ServiciosReparadores", OperationType.Post, false)]
+        [InlineData("/Mantenimientos", OperationType.Post, false)]
+        [InlineData("/Usuarios", OperationType.Post, false)]
+        [InlineData("/Usuarios({Id})", OperationType.Patch, true)]
+        [InlineData("/Usuarios({Id})", OperationType.Delete, false)]
+        [InlineData("/Automoviles({Id})/ServiciosReparadores", OperationType.Post, true)]
+        [InlineData("/ServiciosReparadores({Id})/Mantenimientos", OperationType.Post, true)]
+        [InlineData("/Usuarios({Id})/Telefonos", OperationType.Post, true)]
         public void Escrituras_DeclaranLosRolesDeLaMatriz(string path, OperationType metodo, bool usoDiario)
         {
             var operacion = Operacion(Prefijo + path, metodo);
@@ -166,6 +174,19 @@ namespace SiMaVeh.Api.Test
             {
                 Assert.True(Documento.Paths.ContainsKey($"{Prefijo}/{set}"), $"No existe el entity set {set}");
             }
+        }
+
+        [Theory]
+        [InlineData("/Automoviles({Id})/ServiciosReparadores", "ServicioReparador")]
+        [InlineData("/ServiciosReparadores({Id})/Mantenimientos", "Mantenimiento")]
+        [InlineData("/Usuarios({Id})/Telefonos", "Telefono")]
+        public void AltasDesdeElPadre_DescribenCuerpoYRespuesta(string path, string tipo)
+        {
+            var operacion = Operacion(Prefijo + path, OperationType.Post);
+
+            Assert.EndsWith(tipo, operacion.RequestBody.Content["application/json"].Schema.Reference.Id);
+            Assert.EndsWith(tipo, operacion.Responses["201"].Content["application/json"].Schema.Reference.Id);
+            Assert.True(operacion.Responses.ContainsKey("404"));
         }
     }
 }

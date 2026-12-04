@@ -23,7 +23,7 @@ namespace SiMaVeh.Api.Test
     {
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-        private sealed record Escenario(IHost Host, HttpClient Admin, HttpClient Ana, long IdAna);
+        private sealed record Escenario(IHost Host, HttpClient Admin, HttpClient Ana, long IdAna, long UsuarioIdAna);
 
         private static async Task<HttpClient> LogueadoAsync(IHost host, string usuario, string password)
         {
@@ -44,12 +44,20 @@ namespace SiMaVeh.Api.Test
             var host = await HostDePrueba.CrearAsync();
             await host.InicializarIdentidadAsync();
             var admin = await LogueadoAsync(host, "admin", "admin");
-            var alta = await admin.PostAsJsonAsync("/auth/cuentas", new { usuario = "ana", password = "clave1234", rol = Roles.Usuario }, Ct);
-            var id = JsonDocument.Parse(await alta.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("id").GetInt64();
+            var alta = await admin.PostAsJsonAsync("/auth/cuentas", new
+            {
+                usuario = "ana",
+                password = "clave1234",
+                rol = Roles.Usuario,
+                nuevoUsuario = new { nombre = "Ana", apellido = "Prueba", numeroDocumento = "123" }
+            }, Ct);
+            var cuenta = JsonDocument.Parse(await alta.Content.ReadAsStringAsync(Ct)).RootElement;
+            var id = cuenta.GetProperty("id").GetInt64();
+            var usuarioId = cuenta.GetProperty("usuarioId").GetInt64();
             var ana = await LogueadoAsync(host, "ana", "clave1234");
             Assert.Equal(HttpStatusCode.OK, (await ana.GetAsync("/auth/me", Ct)).StatusCode);
 
-            return new Escenario(host, admin, ana, id);
+            return new Escenario(host, admin, ana, id, usuarioId);
         }
 
         private static async Task<HttpStatusCode> MeAsync(HttpClient cliente) => (await cliente.GetAsync("/auth/me", Ct)).StatusCode;
@@ -57,10 +65,10 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task Bloquear_CortaLaSesionAlInstante()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
-            await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Usuario, bloqueada = true }, Ct);
+            await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Usuario, bloqueada = true, usuarioId }, Ct);
 
             Assert.Equal(HttpStatusCode.Unauthorized, await MeAsync(ana));
         }
@@ -68,7 +76,7 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task CambiarRol_CortaLaSesion()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
             await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { rol = Roles.Administrador, bloqueada = false }, Ct);
@@ -79,7 +87,7 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task RestablecerPassword_CortaLaSesion()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
             await admin.PostAsJsonAsync($"/auth/cuentas/{id}/password", new { password = "otra12345" }, Ct);
@@ -90,7 +98,7 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task Borrar_CortaLaSesion()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
             await admin.DeleteAsync($"/auth/cuentas/{id}", Ct);
@@ -101,10 +109,10 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task CambiarSoloElEmail_NoCortaLaSesion()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
-            var respuesta = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { email = "ana@ejemplo.com", rol = Roles.Usuario, bloqueada = false }, Ct);
+            var respuesta = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { email = "ana@ejemplo.com", rol = Roles.Usuario, bloqueada = false, usuarioId }, Ct);
 
             Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
             Assert.Equal(HttpStatusCode.OK, await MeAsync(ana));
@@ -113,7 +121,7 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public async Task ModificarConDatosInvalidos_NoGuardaNada()
         {
-            var (host, admin, ana, id) = await EscenarioAsync();
+            var (host, admin, ana, id, usuarioId) = await EscenarioAsync();
             using var _ = host;
 
             var respuesta = await admin.PutAsJsonAsync($"/auth/cuentas/{id}", new { email = "nuevo@ejemplo.com", rol = Roles.Administrador, bloqueada = true, usuarioId = 999 }, Ct);

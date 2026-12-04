@@ -97,6 +97,36 @@ namespace SiMaVeh.Api.Controllers
         }
 
         /// <summary>
+        /// Alta de un hijo ya vinculado a su padre (POST /Set(key)/Navegacion), en un solo guardado.
+        /// </summary>
+        /// <remarks>
+        /// El padre se busca con los filtros de propiedad: si no es de la cuenta, 404. Asi un hijo nunca queda sin
+        /// dueno, que es lo que pasaria con un alta suelta seguida de un $ref.
+        /// </remarks>
+        /// <param name="key">Clave del padre.</param>
+        /// <param name="hijo">Entidad a crear (validada por FluentValidation).</param>
+        /// <param name="vincular">Metodo de relacion del dominio que agrega el hijo al padre.</param>
+        protected async Task<IActionResult> CrearDesdePadreAsync<THijo>(TBeId key, THijo hijo, Action<TBe, THijo> vincular)
+            where THijo : class
+        {
+            if (!ModelState.IsValid || hijo == null)
+            {
+                return BadRequest(errorsBuilder.BuildErrors(ModelState));
+            }
+
+            var padre = await repository.FindAsync(key);
+            if (padre == null)
+            {
+                return NotFound();
+            }
+
+            vincular(padre, hijo);
+            await repository.SaveChangesAsync();
+
+            return Created(hijo);
+        }
+
+        /// <summary>
         /// Obtiene todas las entidades, sin filtrar
         /// </summary>
         /// <returns>Lista de entidades</returns>

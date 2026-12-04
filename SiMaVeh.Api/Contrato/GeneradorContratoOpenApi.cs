@@ -13,6 +13,7 @@ using Microsoft.OpenApi.OData;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
+using SiMaVeh.Api.Seguridad;
 using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
 using System;
@@ -376,6 +377,18 @@ namespace SiMaVeh.Api.Contrato
                 return operacion;
             }
 
+            if (ruta.Navegacion != null && ruta.Navegacion.Type.IsCollection() && ruta.Sufijo == null && metodo == OperationType.Post)
+            {
+                //Alta desde el padre: el hijo se crea ya vinculado (ej. POST /Automoviles(1)/ServiciosReparadores).
+                var navegacion = ruta.Navegacion.Name;
+                var destino = ruta.Navegacion.ToEntityType().FullName();
+                operacion.OperationId = Id(ruta, $"Create{navegacion}");
+                operacion.Summary = $"Crea un elemento de {navegacion} ya vinculado a este/a {nombre}.";
+                operacion.RequestBody = Cuerpo($"Nuevo elemento de {navegacion}.", RefEsquema(destino));
+                operacion.Responses["201"] = Json("Entidad creada.", RefEsquema(destino));
+                return operacion;
+            }
+
             if (ruta.NavegacionParametrica && ruta.Sufijo == "$ref")
             {
                 //CreateRef: POST agrega a una coleccion, PUT cambia una navegacion simple. DeleteRef quita de una coleccion.
@@ -471,8 +484,25 @@ namespace SiMaVeh.Api.Contrato
 
             if (ruta.Conjunto != null && metodo is OperationType.Post or OperationType.Put or OperationType.Patch or OperationType.Delete)
             {
-                seguridad.RequiereRoles(operacion, politicaAcceso.RolesConEscritura(ruta.Conjunto.Name));
+                var (operacionEntidad, navegacion) = OperacionDe(ruta, metodo);
+                seguridad.RequiereRoles(operacion, politicaAcceso.Roles(operacionEntidad, ruta.Conjunto.Name, navegacion));
             }
+        }
+
+        /// <summary>
+        /// Operacion de la matriz de acceso para una ruta de escritura (la misma clasificacion que FiltroAccesoEntidades).
+        /// </summary>
+        private static (OperacionEntidad Operacion, string Navegacion) OperacionDe(RutaAnalizada ruta, OperationType metodo)
+        {
+            var esEntidad = ruta.ConClave && ruta.Propiedad == null && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null;
+
+            return metodo switch
+            {
+                OperationType.Post when ruta.Navegacion != null && ruta.Sufijo == null => (OperacionEntidad.AltaDesdePadre, ruta.Navegacion.Name),
+                OperationType.Post when !ruta.ConClave && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null => (OperacionEntidad.Alta, null),
+                OperationType.Delete when esEntidad => (OperacionEntidad.Baja, null),
+                _ => (OperacionEntidad.Modificacion, null)
+            };
         }
 
         private static void QuitarParametros(OpenApiOperation operacion, Func<string, bool> criterio)

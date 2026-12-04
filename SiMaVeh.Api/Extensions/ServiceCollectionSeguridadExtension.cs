@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using SiMaVeh.Api.Seguridad;
 using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.DataAccess.Model.Identidad;
+using SiMaVeh.DataAccess.Model.Interfaces;
 using System;
 
 namespace SiMaVeh.Api.Extensions
@@ -41,6 +42,10 @@ namespace SiMaVeh.Api.Extensions
             services.AddSingleton<IProveedorClaveFirma, ProveedorClaveFirma>();
             services.AddScoped<IGeneradorToken, GeneradorToken>();
             services.AddScoped<ICuentaActual, CuentaActual>();
+            //Filtros globales de propiedad del SiMaVehContext: que datos ve la cuenta del pedido.
+            services.AddScoped<IAlcanceDatos, AlcanceDatosCuentaActual>();
+            services.AddScoped<IVerificadorPropiedad, VerificadorPropiedad>();
+            services.AddScoped<IAsignadorPropietario, AsignadorPropietario>();
             services.AddScoped<IValidadorSesion, ValidadorSesion>();
             services.AddScoped<IServicioCuentas, ServicioCuentas>();
             services.AddScoped<IServicioSesion, ServicioSesion>();

@@ -36,6 +36,7 @@ Crear una clase con su interfaz cuando la lógica cumpla al menos una de estas c
 | --- | --- | --- |
 | Constantes (`const`) | `Constants/` | `Roles`, `ClaimsSeguridad`, `UriConstants`, `MensajesSeguridad` |
 | Extension methods de composición (`IServiceCollection`, `IApplicationBuilder`, `MvcOptions`) | `Extensions/`, uno por tipo extendido | `ServiceCollectionSeguridadExtension.AgregarSeguridad` |
+| Extension methods **puros** de consulta sobre `IQueryable` (sin dependencias ni estado) | `Extensions/` del proyecto que los usa | `QueryableClaveExtension.BuscarPorClaveAsync` (DataAccess) |
 | Helpers `private static` **puros** dentro de una clase: sin dependencias ni estado, solo transforman sus argumentos | La propia clase | Los que arman esquemas en `DescriptorContratoAutenticacion` |
 | Fábricas de un tipo valor o resultado inmutable | El propio tipo | `ResultadoOperacion<T>.Exitosa(valor)` |
 | Datos inmutables de solo lectura | Campo `private static readonly` | La matriz `FrozenDictionary` de `PoliticaAccesoEntidades` |

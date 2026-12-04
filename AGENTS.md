@@ -114,20 +114,54 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - **Autorización**:
   - La política por defecto (fallback) exige una cuenta autenticada en todo, `$metadata` incluido.
   - Solo son anónimos (`[AllowAnonymous]`) el login, `/version` y el contrato (`/openapi.*`, Swagger UI).
-  - La **matriz de acceso** está en `Seguridad/PoliticaAccesoEntidades`. Lectura: cualquier cuenta. Escritura (POST, PUT, PATCH, DELETE y `$ref`): `Automoviles`, `ServiciosReparadores`, `Mantenimientos`, `Telefonos` y `Usuarios` también para el rol Usuario; todo lo demás, solo Administrador. Un entity set que no figure queda solo para Administrador.
-  - La matriz la aplica el filtro global `FiltroAccesoEntidades`, que toma el entity set de la **ruta OData** del pedido (el primer segmento: `Paises`, `Marcas(1)/Categorias/$ref`); no hace falta decorar los controllers. Una escritura OData sin entity set reconocible queda solo para Administrador; los pedidos que no son OData no pasan por el filtro.
-  - **Pendiente (etapa 2)**: hoy un Usuario puede escribir cualquier registro de esas entidades, no solo los propios. Falta filtrar por dueño.
-- **Contrato**: esquema `bearer`; cada operación protegida declara `security` y su 401. Las de escritura declaran además un 403 y la extensión `x-simaveh-roles` (`Constants/ExtensionesContrato`), con los roles de la matriz. El front deriva sus permisos de esa extensión.
+  - La **matriz de acceso** está en `Seguridad/PoliticaAccesoEntidades` y distingue la operación (`OperacionEntidad`): **Alta** (POST /Set), **AltaDesdePadre** (POST /Padre(k)/Navegacion), **Modificacion** (PUT/PATCH y cualquier `$ref`) y **Baja** (DELETE). Lectura: cualquier cuenta. La tabla completa está en el comentario de la clase. En resumen, el rol Usuario:
+    - crea `Automoviles`;
+    - crea desde el padre `Automoviles(k)/ServiciosReparadores`, `ServiciosReparadores(k)/Mantenimientos` y `Usuarios(k)/Telefonos`;
+    - modifica `Automoviles`, `ServiciosReparadores`, `Mantenimientos`, `Telefonos` y `Usuarios`;
+    - borra todo eso menos `Usuarios`.
+    Lo demás, y cualquier combinación que no figure, solo Administrador.
+  - La matriz la aplica el filtro global `FiltroAccesoEntidades`, que clasifica la operación por la **ruta OData** del pedido (segmentos y verbo); no hace falta decorar los controllers. Los pedidos que no son OData no pasan por el filtro.
+- **Propiedad (cada Usuario ve y escribe solo lo suyo)**:
+  - **Filtros globales de EF Core**, en `DataAcces/Model/ConfiguradoresContext/ConfiguradorFiltrosPropiedad`, sobre la raíz de cada jerarquía: `Vehiculo` (dueño `Usuario`), `ServicioReparador` (`Vehiculo.Usuario`), `Mantenimiento` (`ServicioReparador.Vehiculo.Usuario`) y `Telefono` (los de usuarios, solo el propio; los de reparadores son públicos).
+    - Cubren listas, `$expand`, navegaciones (lazy loading), búsquedas por clave y `$ref`: lo ajeno no existe (404).
+    - El alcance sale de `IAlcanceDatos` (DataAccess), implementado en la Api por `AlcanceDatosCuentaActual`. Sin pedido HTTP o con rol Administrador no hay restricción; con rol Usuario, se ven los datos del `usuario_id` de la cuenta, o nada si no está vinculada.
+    - `SiMaVehContext` expone `AlcanceSinRestriccion` / `AlcanceUsuarioId` y pasa `this` al configurador: **los filtros tienen que referenciar el contexto como `SiMaVehContext`**, así EF los evalúa por consulta. Con una interfaz quedarían fijados al primer contexto.
+    - DataAccess no tiene implementación por defecto de `IAlcanceDatos`, a propósito: si falta el registro, falla, en lugar de mostrar todo. Los tests registran `AlcanceDatosDePrueba`.
+  - **Búsqueda por clave con consulta**: `Repository.FindAsync` y `GenericEntityGetter` usan `BuscarPorClaveAsync` (`DataAcces/Extensions`) en lugar de `DbSet.FindAsync`, que devuelve entidades ya trackeadas sin aplicar los filtros.
+  - **`Persona` no tiene filtro**: `p is Usuario` no se puede traducir cuando EF lo aplica a una consulta sobre `Reparador`. Las reglas que faltan las aplica `FiltroPropiedadEntidades` (filtro de acción) con `IVerificadorPropiedad`:
+    - `Usuarios(k)`: solo el propio. `UsuariosController.Get()` filtra la lista.
+    - Escrituras sobre `Telefonos(k)`: solo los propios.
+    - `$ref` a `Usuario` / `Persona`: solo hacia el propio Usuario.
+    - Agregar un teléfono a un Usuario: solo uno propio.
+  - **Altas desde el padre**:
+    - `PostToServiciosReparadores` (Automoviles), `PostToMantenimientos` (ServiciosReparadores) y `PostToTelefonos` (Usuarios), por convención de OData 8 (`PostTo{Navegacion}`).
+    - Usan `GenericController.CrearDesdePadreAsync`: buscan el padre con los filtros (si es ajeno, 404), validan el hijo y lo crean vinculado en un solo guardado.
+    - Un alta suelta de esos hijos por un Usuario no tendría dueño: por eso es solo de Administrador.
+  - **Alta de Automóvil por un Usuario**: `IAsignadorPropietario` (invocado desde `AutomovilesController.Post`) lo deja a su nombre; si la cuenta no está vinculada, 400.
+  - **Vínculo obligatorio**: una cuenta de rol Usuario tiene que tener `usuarioId` o `nuevoUsuario` (se crea el Usuario del dominio en el mismo paso).
+    - Son contextos distintos, así que si la cuenta falla se borra el Usuario recién creado (compensación).
+    - `ValidadorVehiculo` ya no exige `ModeloVehiculo` ni `Usuario` al crear (se asignan después, como en el resto de los validadores).
+- **Contrato**: esquema `bearer`; cada operación protegida declara `security` y su 401. Las de escritura declaran además un 403 y la extensión `x-simaveh-roles` (`Constants/ExtensionesContrato`), con los roles de la matriz **para esa operación** (incluidas las altas desde el padre, que el generador describe como POST a una navegación de colección). El front deriva sus permisos de esa extensión.
   - `IDescriptorSeguridadContrato` agrega esa seguridad a las operaciones; `IDescriptorContratoAutenticacion` describe a mano las rutas de `/auth`.
   - Los dos son singletons inyectados en `GeneradorContratoOpenApi` y registrados en `ApiRegistry`.
   - `ContratoSeguridadTests` verifica que las rutas descritas coincidan con los controllers.
 - **Tests**:
-  - `HostDePrueba` aplica la misma configuración de seguridad que `Startup` (`AgregarSeguridad`, `AgregarFiltrosSeguridad`), con Identity en EF InMemory (transacciones ignoradas). Acepta configuración y entorno, para probar la validación al iniciar.
-  - `ClienteConAsync(roles)` / `TokenAsync(roles)` crean una **cuenta real** con esos roles y devuelven un cliente o un token para ella. Tiene que ser real porque la API rechaza los tokens de cuentas inexistentes. `InicializarIdentidadAsync()` reproduce la inicialización.
-  - `SeguridadTests` (autenticación, opciones, matriz y filtro), `SesionTests` (security stamp, modificación atómica), `CuentasTests` y `ContratoSeguridadTests`.
+  - `HostDePrueba` replica `Startup`: contenedor Lamar con los registries reales (Api, Domain, DataAccess), seguridad (`AgregarSeguridad`, `AgregarFiltrosSeguridad`) y validación. Usa bases EF InMemory propias de cada host, para el dominio y para Identity (en esta, las transacciones se ignoran). Acepta configuración y entorno, para probar la validación al iniciar.
+  - `ClienteConAsync([usuarioId], roles)` / `TokenAsync(usuarioId, roles)` crean una **cuenta real** (con el Usuario vinculado que se indique) y devuelven un cliente o un token. Tiene que ser real porque la API rechaza los tokens de cuentas inexistentes.
+  - `CrearUsuarioAsync()` y `EnDominioAsync(...)` preparan y verifican datos sin restricción de alcance. `InicializarIdentidadAsync()` reproduce la inicialización.
+  - Clases de test:
+    - `SeguridadTests`: autenticación, opciones, matriz por operación y filtro.
+    - `SesionTests`: security stamp y modificación atómica.
+    - `PropiedadTests`: cada Usuario ve y escribe solo lo suyo, de punta a punta por HTTP.
+    - `CuentasTests`: incluye el vínculo obligatorio.
+    - `ContratoSeguridadTests`.
+    - En DataAccess, `FiltrosPropiedadTests`.
 
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.
 2. DataAccess: `DbSet` en `SiMaVehContext`, los cambios necesarios en configuradores o entidades intermedias, el seeder si corresponde (se registra solo), y luego una migración.
 3. Api: `Registrar<...>` en `SiMaVehODataModelBuilder` y un controller que herede de `GenericController` y reciba `IControllerParameter` e `IRepository<,>`.
 4. Seguridad: si la entidad la escribe también el rol Usuario, agregarla en `PoliticaAccesoEntidades` (por defecto queda solo para Administrador) y en los casos de `SeguridadTests`.
+5. Propiedad: si la entidad pertenece a un Usuario (directa o indirectamente), agregar su filtro en `ConfiguradorFiltrosPropiedad`, siguiendo la cadena hasta el Usuario.
+   - Si depende de un padre, darla de alta desde él: una acción `PostTo{Navegacion}` en el controller del padre con `CrearDesdePadreAsync`, y su fila en la matriz.
+   - Sumar casos en `FiltrosPropiedadTests` y `PropiedadTests`.

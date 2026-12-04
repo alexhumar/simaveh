@@ -22,6 +22,12 @@ namespace SiMaVeh.Api.Controllers
     /// <param name="repository"></param>
     public class ServiciosReparadoresController(IControllerParameter parameters, IRepository<ServicioReparador, long> repository) : GenericController<ServicioReparador, long>(parameters, repository)
     {
+        /// <summary>
+        /// Crea un mantenimiento ya vinculado al service (POST /ServiciosReparadores(key)/Mantenimientos).
+        /// </summary>
+        public Task<IActionResult> PostToMantenimientos([FromODataUri] long key, [FromBody] Mantenimiento mantenimiento) =>
+            CrearDesdePadreAsync(key, mantenimiento, (servicio, nuevo) => servicio.Agregar(nuevo));
+
 
         #region properties
 
