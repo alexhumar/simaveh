@@ -1,0 +1,25 @@
+# 09 - Versionado
+
+## Política
+
+- [Semantic Versioning](https://semver.org/lang/es/). La versión se define una sola vez para toda la solución (`Directory.Build.props`) y se consulta en `GET /version`.
+- En desarrollo inicial (`0.y.z`):
+  - **MINOR** para funcionalidad nueva o cambios de contrato.
+  - **PATCH** para correcciones.
+- Al publicar una versión se crea el tag `SMV_<MAYOR>.<MENOR>`.
+- El front indica qué versión mínima de la API necesita (en sus specs y su README).
+
+## Historial
+
+| Versión | Fecha | Contenido |
+| --- | --- | --- |
+| 0.1 – 0.5 | 2020-06 a 2020-08 | Modelo de dominio, validaciones básicas, relaciones `$ref`, migraciones y carga de datos iniciales: geografía de Argentina y Uruguay, monedas, marcas y catálogos. Paso a .NET Core 3.1. |
+| 0.6 | 2023-01 | Mejoras y scripts de soporte (tabla de log, datos de ejemplo) |
+| 0.7 | 2023-01 | Reubicación del modelo OData en el proyecto Api. Después, actualización a .NET 8 (2024-04). |
+| 0.8.0 | 2026-11-21 | Reorganización del código (inyección de dependencias, autodescubrimiento), igualdad por identidad, corrección de datos iniciales (VES, DNI), tests unitarios de Domain y DataAccess (xUnit v3) |
+| 0.8.1 | 2026-11-21 | Contrato OpenAPI (`/openapi.json`, `/openapi.yaml`) y Swagger UI |
+| 0.9.0 | 2026-12-02 | **Etapa 1 de roles**: login con JWT, cuentas (ASP.NET Identity), roles Administrador / Usuario, matriz de permisos por entity set, cuenta inicial `admin` y `x-simaveh-roles` en el contrato |
+| 0.9.1 | 2026-12-02 | La sesión se corta al instante ante cambios en la cuenta (security stamp), clave JWT validada al iniciar, modificación de cuentas atómica, mejoras de diseño (servicios inyectables) |
+| **0.10.0** | 2026-12-04 | **Etapa 2 de roles**: cada Usuario ve y gestiona solo lo suyo (filtros por cuenta), matriz por operación, altas desde el padre, dueño automático del automóvil, vínculo obligatorio de las cuentas de rol Usuario |
+
+Compatibilidad con el front (`simaveh-ui`): la UI 0.4.x requiere la API 0.9.1 o posterior, y la UI 0.5.0 requiere la API 0.10.0 o posterior.

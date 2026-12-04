@@ -1,0 +1,103 @@
+# 04 - API OData
+
+## Rutas
+
+| Ruta | Descripción | Sesión |
+| --- | --- | --- |
+| `/simaveh/<EntitySet>...` | Entidades del dominio (OData) | Requerida |
+| `/simaveh/$metadata` | Contrato OData (CSDL) | Requerida |
+| `/simaveh` | Documento de servicio: lista de entity sets y raíz del servicio (`@odata.context`) | Requerida |
+| `/auth/...` | Sesión y cuentas ([05](05-seguridad.md), [07](07-cuentas.md)) | Según el endpoint |
+| `GET /version` | `{ aplicacion, version, build }` | No |
+| `GET /openapi.json`, `GET /openapi.yaml` | Contrato OpenAPI 3.0 | No |
+| `/swagger` | Swagger UI para explorar y probar el contrato | No |
+
+La API redirige HTTP a HTTPS. En desarrollo corre en `https://localhost:44340` (IIS Express) o `https://localhost:5001` (Kestrel).
+
+## Operaciones sobre entidades
+
+Las 33 entidades exponen las mismas operaciones. Las respuestas son JSON OData (`application/json;odata.metadata=minimal`).
+
+| Operación | Ruta | Resultado |
+| --- | --- | --- |
+| Listar | `GET /simaveh/Marcas` | 200, `{ "@odata.context", "value": [...] }` |
+| Obtener | `GET /simaveh/Marcas(1)` | 200 con la entidad; 404 si no existe |
+| Navegación | `GET /simaveh/Marcas(1)/Categorias`, `GET /simaveh/GruposModelo(3)/Marca` | 200 con la colección o la entidad relacionada |
+| Propiedad suelta | `GET /simaveh/Provincias(1)/Nombre` | 200 con el valor |
+| Crear | `POST /simaveh/Marcas` + JSON | 201 con la entidad creada (incluye el Id); 400 si no valida |
+| Crear desde el padre | `POST /simaveh/Automoviles(5)/ServiciosReparadores` + JSON | 201 con el hijo ya vinculado; 404 si el padre no existe o es ajeno. Solo para los tres casos de la [matriz](06-roles-y-propiedad.md#matriz-de-operaciones). |
+| Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si no valida o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
+| Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 / 404 |
+| Borrar | `DELETE /simaveh/Marcas(1)` | 204; 404 si no existe |
+
+Claves:
+
+- Numéricas: `Marcas(1)`.
+- De texto, entre comillas simples: `Monedas('ARS')`, `EquipamientosAirbags('CALLNN')`, `UbicacionesPieza('IS')`.
+
+## Relaciones (`$ref`)
+
+Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Las relaciones se asignan aparte, entre entidades que ya existen:
+
+| Operación | Ruta | Cuerpo | Resultado |
+| --- | --- | --- | --- |
+| Asignar una relación simple | `PUT /simaveh/GruposModelo(3)/Marca/$ref` | `{ "@odata.id": "<url absoluta de la Marca>" }` | 204 |
+| Agregar a una colección | `POST /simaveh/Marcas(1)/Categorias/$ref` | `{ "@odata.id": "<url absoluta de la Categoría>" }` | 204 |
+| Quitar de una colección | `DELETE /simaveh/Marcas(1)/Categorias(2)/$ref` | — | 204 |
+
+- La URL de `@odata.id` es absoluta y usa la raíz del servicio que informa la propia API (el `@odata.context` de `GET /simaveh`), por ejemplo `https://localhost:44340/simaveh/Marcas(1)`.
+- Si la entidad o la relacionada no existe (o es ajena), responde 404. Si la navegación no admite esa operación, 501.
+- **No hay operación para vaciar una relación simple**: una vez asignada, solo se puede reemplazar por otra. Ver [pendientes](pendientes.md).
+- Qué operaciones admite cada relación está en la columna "Asignación" de cada entidad ([02 - Dominio](02-dominio/README.md)).
+- Un alta con relaciones son varios pedidos: POST de la entidad, después un `$ref` por relación. No es atómico: si falla un `$ref`, la entidad queda creada sin esa relación.
+
+## Opciones de consulta
+
+Todas las colecciones admiten:
+
+| Opción | Ejemplo | Notas |
+| --- | --- | --- |
+| `$filter` | `$filter=contains(tolower(Nombre),'peu')`, `$filter=Id eq 5` | Operadores OData estándar |
+| `$orderby` | `$orderby=Nombre desc,Id` | |
+| `$top` / `$skip` | `$top=25&$skip=50` | Paginación |
+| `$count` | `$count=true` | El total viene en `@odata.count` |
+| `$select` | `$select=Id,Nombre` | |
+| `$expand` | `$expand=Marca,Categorias` | Un solo nivel de profundidad. No disponible en las entidades sin navegaciones (catálogos de tipos, Monedas, Fluidos, Aceites, EquipamientosAirbags, UbicacionesPieza). |
+
+- `$search` no está habilitado.
+- **Paginación del servidor**: las colecciones devuelven como máximo **25 elementos por respuesta**. Si hay más, la respuesta incluye `@odata.nextLink`. Pedir `$top` mayor a 25 devuelve igual 25 por página (ver [pendientes](pendientes.md)).
+- `$expand` usa el nombre de la **propiedad de navegación** (`Categorias`), no el del entity set (`CategoriasMarca`).
+- Las entidades de un tipo abstracto expandidas traen `@odata.type` con su tipo concreto (ej. `#SiMaVeh.Domain.Models.Reparador`).
+
+## Errores
+
+| Código | Cuándo | Cuerpo |
+| --- | --- | --- |
+| 400 | Validación del dominio, datos mal formados, reglas de cuentas | Lista de mensajes. En las rutas OData llega como `{ "@odata.context": ..., "value": ["mensaje", ...] }`; en `/auth`, como `["mensaje", ...]`. |
+| 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
+| 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
+| 404 | No existe, o es ajeno a la cuenta | Vacío |
+| 501 | Operación `$ref` no soportada para esa navegación | Vacío |
+| 500 | Error inesperado | Texto: "Se produjo un error inesperado. Consulte el log de SiMaVeh." |
+
+Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
+
+**Discrepancia conocida**: el contrato declara el 400 como `string[]`, pero en las rutas OData llega envuelto en `{ "value": [...] }`. Los clientes tienen que aceptar las dos formas.
+
+## Contrato OpenAPI
+
+- `GET /openapi.json` (o `.yaml`) publica un contrato OpenAPI 3.0 con **todas** las operaciones que la API atiende. Se genera en tiempo de ejecución a partir de las rutas realmente registradas: no hay un archivo a mano que se pueda desactualizar.
+- Cada operación protegida declara el esquema `bearer` y su respuesta 401. Las de escritura declaran además un 403 y la extensión **`x-simaveh-roles`**, con los roles que pueden ejecutarla:
+
+  ```json
+  "post": { "x-simaveh-roles": ["Administrador", "Usuario"], ... }
+  ```
+
+  El front deriva de ahí qué botones y pantallas muestra a cada rol. Así, los permisos se definen **en un solo lugar**: la API.
+- Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
+- Las rutas de `/auth` están descritas a mano en el generador (no son OData).
+- Exclusiones intencionales:
+  - La forma duplicada con la clave como segmento (`/Provincias/{key}`).
+  - Los `DeleteRef` sin implementar.
+  - Los `$ref` sobre navegaciones que no los admiten.
+- Limitación: el contrato marca como opcionales (nullable) todos los textos, aunque el validador los exija. La obligatoriedad real es la de [02 - Dominio](02-dominio/README.md).

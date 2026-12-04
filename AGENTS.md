@@ -6,6 +6,17 @@ Este archivo orienta a los agentes de código (Claude Code, Codex, Copilot, Curs
 
 SiMaVeh es una API REST OData en ASP.NET Core (.NET 8) para la administración y el registro de mantenimientos vehiculares. El código, los identificadores, los comentarios y los mensajes de commit están en español; respetar esa convención.
 
+## Specs
+
+[specs/](specs/README.md) es la especificación funcional del sistema: dominio, reglas, datos iniciales, endpoints, seguridad, roles, cuentas, decisiones y pendientes. Está escrita para que el responsable del proyecto consulte **qué** hace el sistema y **por qué**. Este archivo describe el **cómo**.
+
+- **Todo cambio de comportamiento actualiza la spec en el mismo cambio**: entidades, propiedades, validaciones, relaciones, endpoints, permisos, mensajes, configuración o datos iniciales.
+- **Toda decisión tomada con el usuario** se agrega a [specs/decisiones.md](specs/decisiones.md), con fecha y motivo.
+- Lo que quede sin definir va a [specs/pendientes.md](specs/pendientes.md). Al resolverlo, se saca de ahí.
+- Al subir la versión, se agrega la fila en [specs/09-versionado.md](specs/09-versionado.md).
+- Si el cambio afecta lo que muestra el front (contrato, permisos, mensajes), avisar que hay que revisar también `simaveh-ui/specs/`.
+- Las specs no inventan reglas: lo que el código no define se marca como **Sin definir**.
+
 ## Comandos
 
 ```bash
@@ -165,3 +176,4 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 5. Propiedad: si la entidad pertenece a un Usuario (directa o indirectamente), agregar su filtro en `ConfiguradorFiltrosPropiedad`, siguiendo la cadena hasta el Usuario.
    - Si depende de un padre, darla de alta desde él: una acción `PostTo{Navegacion}` en el controller del padre con `CrearDesdePadreAsync`, y su fila en la matriz.
    - Sumar casos en `FiltrosPropiedadTests` y `PropiedadTests`.
+6. Specs: documentar la entidad en `specs/02-dominio/` (propiedades, reglas, relaciones), y en `specs/06-roles-y-propiedad.md` si cambia la matriz o la propiedad.

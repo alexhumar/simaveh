@@ -1,5 +1,7 @@
 # Api REST con tecnologia OData para la administracion y registro de mantenimientos vehiculares.
 
+La especificacion funcional del sistema (dominio, reglas, endpoints, seguridad, roles, decisiones y pendientes) esta en [specs/](specs/README.md).
+
 ## Comenzar:
 - Clonar el repositorio.
 - Instalar un motor mysql compatible (por ejemplo MariaDB).
