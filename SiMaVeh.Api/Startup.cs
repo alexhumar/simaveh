@@ -7,30 +7,27 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Extensions;
+using SiMaVeh.Api.Inicializacion;
+using SiMaVeh.Api.Model;
 using SiMaVeh.DataAccess;
 using SiMaVeh.DataAccess.Model;
-using SiMaVeh.DataAccess.Model.Interfaces;
+using SiMaVeh.DataAccess.Model.Identidad;
 using SiMaVeh.Domain;
 using SiMaVeh.Domain.BusinessLogic.Entities;
 
 namespace SiMaVeh.Api
 {
-    public class Startup
+    /// <summary>
+    /// Constructor
+    /// </summary>
+    /// <param name="configuration"></param>
+    public class Startup(IConfiguration configuration)
     {
-        private readonly IConfiguration configuration;
-        private readonly IModelBuilder modelBuilder;
-
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="configuration"></param>
-        public Startup(IConfiguration configuration)
-        {
-            this.configuration = configuration;
-            modelBuilder = new SiMaVehModelBuilder(new EntityTypeGetter());
-        }
+        private readonly IConfiguration configuration = configuration;
+        private readonly SiMaVehODataModelBuilder odataModelBuilder = new(new EntityTypeGetter());
 
         /// <summary>
         /// This method gets called by the runtime. Use this method to add services to the container.
@@ -38,12 +35,17 @@ namespace SiMaVeh.Api
         /// <param name="services"></param>
         public void ConfigureServices(IServiceCollection services)
         {
+            //El modelo EDM se construye una sola vez y se comparte entre el ruteo OData y el resto de la aplicacion (ej: UriParser).
+            var edmModel = odataModelBuilder.GetEdmModel();
+            services.AddSingleton(edmModel);
+
             var connection = configuration.GetConnectionString("DefaultConnection");
+            var serverVersion = ServerVersion.AutoDetect(connection);
             services
                 .AddDbContext<SiMaVehContext>(options => options
                     .UseLazyLoadingProxies()
                     .UseMySql(connection,
-                              ServerVersion.AutoDetect(connection),
+                              serverVersion,
                               mySqlOptions =>
                               {
                                   //Esto es para reintentar automaticamente comandos fallidos a la BD. Lo habilite a raiz del uso de Migrations.
@@ -51,14 +53,31 @@ namespace SiMaVeh.Api
                               })
                 );
 
+            //Cuentas y roles (ASP.NET Identity): misma base, contexto y migraciones propios.
+            services.AddDbContext<SiMaVehIdentidadContext>(options => options
+                .UseMySql(connection,
+                          serverVersion,
+                          mySqlOptions => mySqlOptions
+                              .EnableRetryOnFailure()
+                              .MigrationsAssembly(typeof(SiMaVehIdentidadContext).Assembly.FullName)
+                              .MigrationsHistoryTable(SiMaVehIdentidadContext.TablaHistorialMigraciones)));
+
+            services.AgregarSeguridad(configuration);
+
+            //Migraciones (dominio e Identity) y administrador inicial, antes de atender pedidos.
+            services.AddHostedService<InicializadorBaseDatos>();
+
             services.AddControllers(mvcOptions =>
             {
+                //Matriz de acceso por entity set (escrituras segun rol) para los controllers OData.
+                mvcOptions.AgregarFiltrosSeguridad();
+
                 // add custom binder to beginning of collection
                 // options.ModelBinderProviders.Insert(0, new ProvinciaEntityBinderProvider());
 
                 //TODO: Esto es para habilitar el soporte legacy para IRouter. Habria que ver como reemplazarlo!
                 mvcOptions.EnableEndpointRouting = false;
-            }).AddOData(opt => opt.AddRouteComponents(UriConstants.PrefijoRutaOData, modelBuilder.GetEdmModel()));
+            }).AddOData(opt => opt.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel));
 
             services.AddFluentValidationAutoValidation().AddFluentValidationClientsideAdapters();
         }
@@ -85,9 +104,13 @@ namespace SiMaVeh.Api
 
             app.ConfigureCustomExceptionMiddleware();
 
+            app.ConfigurarSwaggerUI();
+
             app.UseHttpsRedirection();
 
             app.UseRouting();
+
+            app.UseAuthentication();
 
             app.UseAuthorization();
 
@@ -95,12 +118,6 @@ namespace SiMaVeh.Api
             {
                 endpoints.MapControllers();
             });
-
-            //Esto es para que se actualice la BD mediante migrations cuando arranca la Api. No es lo ideal,
-            //pero como no es un modelo grande, esta bien.
-            using var scope = app.ApplicationServices.GetRequiredService<IServiceScopeFactory>().CreateScope();
-            var siMaVehContext = scope.ServiceProvider.GetService<SiMaVehContext>();
-            siMaVehContext.Database.Migrate();
         }
     }
 }

@@ -1,5 +1,5 @@
-﻿using SiMaVeh.DataAccess.Model.Interfaces;
-using SiMaVeh.DataAccess.Repository;
+﻿using SiMaVeh.DataAccess.Extensions;
+using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
 using System.Threading.Tasks;
 
@@ -8,35 +8,22 @@ namespace SiMaVeh.DataAccess.Model
     /// <summary>
     /// GenericEntityGetter
     /// </summary>
-    public class GenericEntityGetter : IGenericEntityGetter
+    /// <param name="context"></param>
+    public class GenericEntityGetter(SiMaVehContext context) : IGenericEntityGetter
     {
-        /// <summary>
-        /// context
-        /// </summary>
-        private readonly SiMaVehContext context;
-
-        /// <summary>
-        /// Constructor
-        /// </summary>
-        /// <param name="context"></param>
-        /// <param name="uriParser"></param>
-        public GenericEntityGetter(SiMaVehContext context)
-        {
-            this.context = context;
-        }
+        private readonly SiMaVehContext context = context;
 
         /// <summary>
         /// Obtiene una entidad a partir de la key pasada por parametro
         /// </summary>
         /// <typeparam name="TBe"></typeparam>
         /// <typeparam name="TBeId"></typeparam>
-        /// <param name="link"></param>
-        /// <returns></returns>
+        /// <param name="key"></param>
+        /// <returns>La entidad o null</returns>
         public async Task<TBe> TryGetEntity<TBe, TBeId>(TBeId key) where TBe : DomainMember<TBeId>
         {
-            var repository = new Repository<TBe, TBeId>(context);
-
-            return await repository.FindAsync(key);
+            //Consulta (no FindAsync) para que siempre apliquen los filtros globales de propiedad.
+            return await context.Set<TBe>().BuscarPorClaveAsync(key);
         }
     }
 }
