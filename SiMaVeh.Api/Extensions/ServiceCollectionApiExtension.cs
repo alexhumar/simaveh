@@ -1,0 +1,31 @@
+using FluentValidation.AspNetCore;
+using Microsoft.AspNetCore.OData;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OData.Edm;
+using SiMaVeh.Api.Constants;
+
+namespace SiMaVeh.Api.Extensions
+{
+    /// <summary>
+    /// Registro de MVC, OData y la validacion de entidades.
+    /// Lo usan Program y el host de pruebas, asi los tests ejercitan la misma configuracion.
+    /// </summary>
+    public static class ServiceCollectionApiExtension
+    {
+        /// <summary>
+        /// Registra el modelo EDM (compartido por el ruteo OData y el resto de la aplicacion, ej: UriParser),
+        /// los controllers con los filtros de seguridad, OData y la validacion automatica con FluentValidation.
+        /// </summary>
+        /// <returns>El builder de MVC, para agregar application parts (lo necesita el host de pruebas).</returns>
+        public static IMvcBuilder AgregarApi(this IServiceCollection services, IEdmModel edmModel)
+        {
+            services.AddSingleton(edmModel);
+            services.AddFluentValidationAutoValidation();
+
+            return services
+                //Matriz de acceso y propiedad de las entidades para los controllers OData.
+                .AddControllers(mvcOptions => mvcOptions.AgregarFiltrosSeguridad())
+                .AddOData(opciones => opciones.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel));
+        }
+    }
+}

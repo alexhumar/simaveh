@@ -12,7 +12,7 @@ namespace SiMaVeh.DataAccess.Test.Helpers
     /// <summary>
     /// Modelo de EF construido con el proveedor real (Npgsql, PostgreSQL) sin conectarse a ninguna base:
     /// permite verificar tablas, claves, datos de seed y migraciones tal como se generan.
-    /// Incluye los contextos del dominio y de Identity, configurados como en Startup.
+    /// Incluye los contextos del dominio y de Identity, configurados como en Program.
     /// Se comparte entre los tests de una clase mediante IClassFixture.
     /// </summary>
     public sealed class ModeloPostgreSql : System.IDisposable

@@ -40,8 +40,8 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 
 | Clave | Descripción | Dónde |
 | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. En desarrollo, `appsettings.Development.json` trae la completa del contenedor de Docker (`simaveh-usr` / `simaveh`). `appsettings.json` trae una sin contraseña. **Fuera de desarrollo, la contraseña es secreta.** | Desarrollo: `appsettings.Development.json`. Otros ambientes: user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "..." --project SiMaVeh.Api`) o variable de entorno `ConnectionStrings__DefaultConnection`, que tienen prioridad. |
-| `Jwt:Clave` | Clave de firma de tokens, ≥ 32 caracteres. **Secreta.** | user-secrets o variable de entorno `Jwt__Clave` |
+| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. En desarrollo, `appsettings.Development.json` trae la completa del contenedor de Docker (`simaveh-usr` / `simaveh`). `appsettings.json` trae una sin contraseña. **Fuera de desarrollo, la contraseña es secreta.** | Desarrollo: `appsettings.Development.json` (user-secrets o variables de entorno tienen prioridad). Otros ambientes: variable de entorno `ConnectionStrings__DefaultConnection` (las user-secrets solo se cargan en desarrollo). |
+| `Jwt:Clave` | Clave de firma de tokens, ≥ 32 caracteres. **Secreta.** | Variable de entorno `Jwt__Clave`. En desarrollo, también user-secrets; si falta, se genera una efímera. |
 | `Jwt:Emisor`, `Jwt:Audiencia` | Por defecto `SiMaVeh` | Opcional |
 | `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |
 | `AdministradorInicial:Usuario` / `:Password` | Por defecto `admin` / `admin` | Opcional |

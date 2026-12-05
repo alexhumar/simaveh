@@ -6,7 +6,7 @@ using System.Linq;
 namespace SiMaVeh.DataAccess.Model.ConfiguradoresContext
 {
     /// <summary>
-    /// Las fechas del dominio (DateTime) se guardan sin zona horaria, como el datetime de MySQL.
+    /// Las fechas del dominio (DateTime) se guardan sin zona horaria (timestamp without time zone): se guarda el valor recibido, sin conversion.
     /// </summary>
     /// <remarks>
     /// Por defecto Npgsql mapea DateTime a timestamp with time zone y rechaza los valores cuyo Kind no sea Utc.

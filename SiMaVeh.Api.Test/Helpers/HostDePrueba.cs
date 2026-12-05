@@ -1,9 +1,7 @@
-using FluentValidation.AspNetCore;
 using Lamar.Microsoft.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.OData;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -11,7 +9,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OData.Edm;
-using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Extensions;
 using SiMaVeh.Api.Model;
 using SiMaVeh.Api.Seguridad;
@@ -32,9 +29,11 @@ using System.Threading.Tasks;
 namespace SiMaVeh.Api.Test.Helpers
 {
     /// <summary>
-    /// Host en memoria con la misma configuracion que Startup: contenedor Lamar con los registries reales
-    /// (Api, Domain, DataAccess), MVC/OData, seguridad y validacion. Las bases (dominio e Identity) son EF InMemory,
-    /// vacias y propias de cada host. No usa PostgreSQL ni aplica migraciones.
+    /// Host en memoria con la misma configuracion que Program: contenedor Lamar con los registries reales
+    /// (Api, Domain, DataAccess), seguridad (<see cref="ServiceCollectionSeguridadExtension.AgregarSeguridad"/>),
+    /// MVC/OData y validacion (<see cref="ServiceCollectionApiExtension.AgregarApi"/>) y el mismo pipeline
+    /// (<see cref="ApplicationBuilderExtension.UsarPipelineApi"/>). Las bases (dominio e Identity) son EF InMemory,
+    /// vacias y propias de cada host. No usa PostgreSQL, no aplica migraciones ni redirige a HTTPS.
     /// </summary>
     public static class HostDePrueba
     {
@@ -76,7 +75,6 @@ namespace SiMaVeh.Api.Test.Helpers
                     .UseTestServer()
                     .ConfigureServices((contexto, services) =>
                     {
-                        services.AddSingleton<IEdmModel>(edmModel);
                         services.AddDbContext<SiMaVehContext>(o => o
                             .UseLazyLoadingProxies()
                             .UseInMemoryDatabase($"dominio-{sufijo}"));
@@ -85,25 +83,13 @@ namespace SiMaVeh.Api.Test.Helpers
                             .UseInMemoryDatabase($"identidad-{sufijo}")
                             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                         services.AgregarSeguridad(contexto.Configuration);
-                        services.AddControllers(o =>
-                            {
-                                o.EnableEndpointRouting = false;
-                                o.AgregarFiltrosSeguridad();
-                            })
-                            .AddApplicationPart(typeof(Startup).Assembly)
-                            //El MetadataController de OData vive en su propio ensamblado y hay que registrarlo para que $metadata responda.
-                            .AddApplicationPart(typeof(Microsoft.AspNetCore.OData.Routing.Controllers.MetadataController).Assembly)
-                            .AddOData(o => o.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel));
-                        services.AddFluentValidationAutoValidation();
+                        //Fuera de la API, los controllers no se descubren solos: se registran sus ensamblados como application parts.
+                        //El MetadataController de OData vive en su propio ensamblado y hay que registrarlo para que $metadata responda.
+                        services.AgregarApi(edmModel)
+                            .AddApplicationPart(typeof(ApiRegistry).Assembly)
+                            .AddApplicationPart(typeof(Microsoft.AspNetCore.OData.Routing.Controllers.MetadataController).Assembly);
                     })
-                    .Configure(app =>
-                    {
-                        app.ConfigurarSwaggerUI();
-                        app.UseRouting();
-                        app.UseAuthentication();
-                        app.UseAuthorization();
-                        app.UseEndpoints(e => e.MapControllers());
-                    }))
+                    .Configure(app => app.UsarPipelineApi()))
                 .StartAsync(TestContext.Current.CancellationToken);
         }
 
@@ -143,7 +129,7 @@ namespace SiMaVeh.Api.Test.Helpers
         /// <param name="host">Host.</param>
         /// <param name="usuarioId">Usuario del dominio vinculado (el alcance de los datos propios), o null.</param>
         /// <param name="roles">Roles de la cuenta.</param>
-        public static async Task<string> TokenAsync(this IHost host, long? usuarioId, params string[] roles)
+        private static async Task<string> TokenAsync(this IHost host, long? usuarioId, params string[] roles)
         {
             await host.InicializarIdentidadAsync();
             using var scope = host.Services.CreateScope();

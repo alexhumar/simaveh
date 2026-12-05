@@ -44,4 +44,6 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 ## Sin probar
 
 - **Escrituras de punta a punta contra la base real** (altas, ediciones, bajas, `$ref`, altas desde el padre, con las cuentas de los dos roles). Están cubiertas por tests automáticos con base en memoria, pero no se probaron desde el front contra la base real (PostgreSQL desde la 0.11.0).
-- **Primer arranque contra PostgreSQL**: migraciones, datos iniciales, secuencias de Id y fechas se verificaron con tests sin conexión. Falta el arranque de punta a punta contra un servidor real.
+
+
+- **Fechas contra PostgreSQL real**: el arranque, las migraciones, los datos iniciales, el login y las secuencias de Id se verificaron contra el contenedor de desarrollo (2026-12-05). Las fechas (`timestamp without time zone`) solo se verificaron con tests sin conexión.

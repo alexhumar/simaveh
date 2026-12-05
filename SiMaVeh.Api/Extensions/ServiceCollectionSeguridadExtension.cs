@@ -14,11 +14,11 @@ namespace SiMaVeh.Api.Extensions
 {
     /// <summary>
     /// Registro de la autenticacion (ASP.NET Identity + JWT), la autorizacion y los servicios de seguridad.
-    /// Lo usan Startup y el host de pruebas, asi los tests ejercitan la misma configuracion.
+    /// Lo usan Program y el host de pruebas, asi los tests ejercitan la misma configuracion.
     /// </summary>
     /// <remarks>
-    /// Los servicios se registran explicitamente (no por la convencion de Lamar) porque el host de pruebas no usa Lamar.
-    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: PostgreSQL en Startup, InMemory en tests.
+    /// Los servicios se registran explicitamente (no por la convencion de Lamar), para que la configuracion de seguridad este en un solo lugar.
+    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: PostgreSQL en Program, InMemory en tests.
     /// </remarks>
     public static class ServiceCollectionSeguridadExtension
     {

@@ -26,19 +26,19 @@ dotnet run --project SiMaVeh.Api            # abre Swagger UI: https://localhost
 dotnet tool restore                         # herramientas locales (dotnet-ef)
 dotnet test SiMaVeh.sln                                                    # todos los tests
 dotnet test SiMaVeh.Domain.Test --filter "FullyQualifiedName~IgualdadTests"  # una clase de tests
-dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage"   # cobertura (excluye Migrations)
+dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage"   # cobertura (excluye las migraciones y los proyectos de test)
 ```
 
 ### Versión
 - La versión de la aplicación se define una sola vez, en `<Version>` de [Directory.Build.props](Directory.Build.props) (SemVer, por ejemplo `0.8.0`), y se aplica a todos los proyectos. El SDK agrega el hash del commit a la `InformationalVersion` (`0.8.0+<hash>`).
 - En ejecución, la versión se consulta en `GET /version` (`VersionController`, fuera del prefijo OData) y figura en el log de inicio. Se lee mediante `IInformacionVersion` (`Utils/InformacionVersion`).
-- Para publicar una versión: crear el tag `SMV_<MAYOR>.<MENOR>` (la convención de los tags existentes, `SMV_0.3` … `SMV_0.7`) y subir `<Version>` para la próxima.
+- Para publicar una versión: crear el tag `SMV_<MAYOR>.<MENOR>`, con `.<PARCHE>` si no es 0 (los existentes van de `SMV_0.1` a `SMV_0.10.1`), y subir `<Version>` para la próxima.
 
 ### Tests
 - xUnit v3 con el paquete `xunit.v3.mtp-off`: corre sobre VSTest (`dotnet test` clásico + coverlet.collector), compatible con el SDK 10 y posteriores. No cambiarlo por `xunit.v3` sin optar por Microsoft Testing Platform: desde el SDK 10, `dotnet test` falla.
 - `SiMaVeh.Domain.Test`: lógica de negocio. `Helpers/Crear` es la fábrica de entidades válidas. Las relaciones bidireccionales heredan de `RelacionBidireccionalTests<TPadre, THijo>`, que es una base genérica con todos los casos; las unidireccionales, la igualdad, los `ToString` y los validadores son theories con un diccionario de casos indexado por nombre. Hay tests de integridad de los fixtures de seed (`Fixtures/FixturesTests`) y de autodescubrimiento en el `DomainRegistry`.
 - `SiMaVeh.DataAccess.Test`: `Helpers/BaseDatosEnMemoria` usa EF InMemory con el contenedor real; `EnNuevoScope` verifica que los cambios quedaron persistidos. `Helpers/ModeloPostgreSql` construye los contextos (dominio e Identity) con Npgsql sin conectarse, y expone el modelo de diseño, que incluye los datos de seed. Con él se verifican tablas, claves, seed y migraciones: `MigracionesTests` controla que no haya cambios del modelo sin migrar y que las secuencias se sincronicen después del seed.
-- `SiMaVeh.Api.Test`: tests de la capa Api. Para pruebas HTTP se usa un host en memoria (TestServer) con la misma configuración de MVC/OData que `Startup`, sin base de datos (ver `VersionTests` y `Helpers/HostDePrueba`). Ese host necesita registrar como application part el ensamblado de Microsoft.AspNetCore.OData para que `$metadata` responda.
+- `SiMaVeh.Api.Test`: tests de la capa Api. Para pruebas HTTP se usa un host en memoria (TestServer) con la misma configuración de MVC/OData y el mismo pipeline que `Program`, sin base de datos (ver `VersionTests` y `Helpers/HostDePrueba`). Ese host necesita registrar como application part el ensamblado de Microsoft.AspNetCore.OData para que `$metadata` responda.
 - Los defectos conocidos del código o de los datos se documentan como `[Fact(Skip = "BUG: ...")]`, con el comportamiento correcto como aserción. Al corregir un defecto, quitar el `Skip` del test correspondiente.
 
 ### Base de datos / migraciones
@@ -46,21 +46,19 @@ dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage" 
 - Requiere PostgreSQL con una base de datos llamada `simaveh`. Proveedor: Npgsql (`UseNpgsql`), y generar migraciones no requiere conexión.
 - En desarrollo, la base la levanta [compose.yaml](compose.yaml) (`docker compose up -d`) con la credencial fija de desarrollo `simaveh-usr` / `simaveh`. Es la misma de [SiMaVeh.Api/appsettings.Development.json](SiMaVeh.Api/appsettings.Development.json), así que no hace falta configurar nada más.
 - El connection string es `ConnectionStrings:DefaultConnection`. [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json) trae uno sin contraseña.
-  - Fuera de desarrollo, el completo va en user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "..." --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
-  - Ambos tienen prioridad sobre `appsettings.Development.json`.
+  - Fuera de desarrollo, el completo va en una variable de entorno (`ConnectionStrings__DefaultConnection`), nunca en `appsettings`. Las user-secrets solo se cargan en el entorno Development.
+  - En desarrollo, user-secrets y variables de entorno tienen prioridad sobre `appsettings.Development.json`.
 - Al iniciar, el servicio `Inicializacion/InicializadorBaseDatos` (un `IHostedService`, que corre antes de atender pedidos) aplica las migraciones pendientes del dominio (incluidos los datos de seed) y las de Identity, y crea los roles y el administrador inicial.
-- Las migraciones están en `SiMaVeh.DataAcces/Migrations`. Según [Documentation/Migrations/Migrations.txt](Documentation/Migrations/Migrations.txt) (Package Manager Console, proyecto predeterminado = SiMaVeh.DataAccess):
-  - `Add-Migration <nombre> -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations`
-  - Revertir: `Update-Database <migracion_anterior>` y luego `Remove-Migration`
-  - Equivalente por CLI: `dotnet ef migrations add <nombre> --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext -o Migrations`. El proyecto de inicio es necesario porque `SiMaVehContext` recibe su seeder y su configurador por inyección de dependencias.
+- Las migraciones están en `SiMaVeh.DataAcces/Migrations` (comandos en [Documentation/Migrations/Migrations.txt](Documentation/Migrations/Migrations.txt)):
+  - `dotnet tool run dotnet-ef migrations add <nombre> --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext -o Migrations`. El proyecto de inicio es necesario porque `SiMaVehContext` recibe su seeder y su configurador por inyección de dependencias.
+  - Revertir la última sin aplicar: `dotnet tool run dotnet-ef migrations remove` (mismos parámetros). En Package Manager Console: `Add-Migration`, `Update-Database <anterior>` y `Remove-Migration`.
 - Los datos de seed se aplican mediante `HasData`. **Cualquier cambio en los datos de los fixtures requiere una nueva migración.**
 - Las migraciones se reiniciaron en la 0.11.0, al pasar a PostgreSQL: hay una inicial por contexto (`InicialPostgreSql`, `InicialIdentidad`).
   - Desde EF Core 9, `MigrateAsync` falla si el modelo difiere del snapshot. `MigracionesTests` lo verifica con `HasPendingModelChanges()`: si falla, falta generar una migración.
 - **Secuencias y seed**: PostgreSQL no avanza la secuencia identity al insertar datos de seed con Id fijos.
   - Toda migración que inserte seed en una tabla con Id autogenerado llama al final del `Up` a `migrationBuilder.SincronizarSecuenciaId("<Tabla>")` (`DataAcces/Extensions`), con la tabla raíz en TPT.
   - `MigracionesTests` falla si falta.
-- **Fechas**: `ConfiguradorFechas` mapea toda propiedad `DateTime` a `timestamp without time zone`. Npgsql, por defecto, usa `timestamptz` y rechaza las fechas que no son UTC.
-- **Texto**: PostgreSQL distingue mayúsculas en las comparaciones (`$filter`).
+- **Fechas**: `ConfiguradorFechas` mapea toda propiedad `DateTime` a `timestamp without time zone` (Npgsql, por defecto, usa `timestamptz` y rechaza las fechas que no son UTC). Comportamiento y comparaciones de texto: ver [specs/08](specs/08-persistencia-y-operacion.md#base-de-datos).
 
 Nota: la carpeta del proyecto DataAccess está mal escrita como `SiMaVeh.DataAcces/`, pero el archivo csproj y el namespace son `SiMaVeh.DataAccess`.
 
@@ -69,7 +67,7 @@ Nota: la carpeta del proyecto DataAccess está mal escrita como `SiMaVeh.DataAcc
 Tres proyectos: **Api → DataAccess → Domain** (Api también referencia a Domain directamente).
 
 ### Inyección de dependencias
-Lamar reemplaza al contenedor por defecto (`UseLamar()` en Program.cs). Cada proyecto tiene un `ServiceRegistry` (`ApiRegistry`, `DataAccessRegistry`, `DomainRegistry`) y cada uno usa `Scan(... WithDefaultConventions())`, de modo que `IFoo` → `Foo` se resuelve automáticamente. Además, varias familias de tipos se descubren por escaneo y no requieren registro manual: los validadores (`AddValidatorsFromAssemblyContaining` en DomainRegistry), los `IEnumParser<T>`, los seeders (`IAplicadorSeed`) y los configuradores del contexto (`IConfiguradorContext`). `IRepository<,>` está registrado como genérico abierto en DataAccessRegistry. Solo hay que registrar explícitamente lo que no encaje en ninguno de estos mecanismos.
+`Program.cs` usa el hosting de `WebApplication.CreateBuilder` (top-level statements) y Lamar reemplaza al contenedor por defecto (`builder.Host.UseLamar(...)`). La configuración de MVC/OData (`Extensions/ServiceCollectionApiExtension.AgregarApi`), la de seguridad (`AgregarSeguridad`) y el pipeline HTTP (`Extensions/ApplicationBuilderExtension.UsarPipelineApi`) son extension methods de composición que comparten `Program` y el host de tests. Cada proyecto tiene un `ServiceRegistry` (`ApiRegistry`, `DataAccessRegistry`, `DomainRegistry`) y cada uno usa `Scan(... WithDefaultConventions())`, de modo que `IFoo` → `Foo` se resuelve automáticamente. Además, varias familias de tipos se descubren por escaneo y no requieren registro manual: los validadores (`AddValidatorsFromAssemblyContaining` en DomainRegistry), los `IEnumParser<T>`, los seeders (`IAplicadorSeed`) y los configuradores del contexto (`IConfiguradorContext`). `IRepository<,>` está registrado como genérico abierto en DataAccessRegistry. Solo hay que registrar explícitamente lo que no encaje en ninguno de estos mecanismos.
 
 **Diseño de clases**: priorizar clases inyectables (con interfaz en `Interfaces/`) sobre miembros `static`. Los `static` se reservan para constantes, extension methods de composición y helpers privados puros. Ver el skill `diseno-clases-csharp`.
 
@@ -90,17 +88,17 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - `DataSeed/` contiene los datos de los fixtures (países, provincias, partidos, localidades, marcas, monedas, etc.). La cadena es: `Constants/<X>` (nombres) → `Fixtures/<X>/FixtureGetters/*FixtureGetter` (construye objetos `DatosEntidad` con IDs fijos, a veces separados por país como `Argentina/` o `Uruguay/`) → `*FixtureGettersProvider` → `Fixture<X>`.
 
 ### DataAccess (`SiMaVeh.DataAcces`)
-- `SiMaVehContext.OnModelCreating` delega en `IConfiguradorSiMaVehContext`, que aplica todos los `IConfiguradorContext` registrados (en `Model/ConfiguradoresContext`: IDs autogenerados, jerarquía TPT, propiedades calculadas, relaciones many-to-many), y en `IDataSeeder`. Para agregar una configuración alcanza con crear una clase que implemente `IConfiguradorContext`. `IConfiguradorSiMaVehContext` no hereda de `IConfiguradorContext` a propósito: si lo hiciera, el escaneo lo incluiría en su propia lista.
+- `SiMaVehContext.OnModelCreating` delega en `IConfiguradorSiMaVehContext`, que aplica todos los `IConfiguradorContext` registrados (en `Model/ConfiguradoresContext`: IDs autogenerados, jerarquía TPT, relaciones many-to-many, fechas, filtros de propiedad), y en `IDataSeeder`. Para agregar una configuración alcanza con crear una clase que implemente `IConfiguradorContext`. `IConfiguradorSiMaVehContext` no hereda de `IConfiguradorContext` a propósito: si lo hiciera, el escaneo lo incluiría en su propia lista.
 - Las entidades intermedias de las relaciones many-to-many están en `Model/Relations` (por ejemplo `MarcaCategoriaMarca`).
 - `DataSeed/Seeders/<X>Seeder` hereda de `SeederBase<TEntidad>` e implementa `GetSeeds()`, que convierte los fixtures de Domain en objetos anónimos. La base los aplica con `HasData`, y `DataSeeder` ejecuta todos los seeders descubiertos. Para agregar una entidad con seed: agregar el fixture en Domain, crear el seeder y generar una migración.
 - `IRepository<TBe, TBeId>` / `Repository<TBe, TBeId>` es un repositorio genérico de EF con un contrato mínimo (sin tipos de EF expuestos). Se inyecta por constructor.
 - `RelatedEntityAdder/Changer/Remover` dan soporte a las operaciones `$ref` de OData y delegan en `OperadorEntidadesRelacionadas`, que implementa una sola vez el algoritmo: buscar el destino, buscar la entidad relacionada, aplicar la acción y guardar. Cuando una entidad tiene más de una navegación al mismo tipo, se usa el overload de `TryChangeRelatedEntityAsync` que recibe la acción de cambio. Por ejemplo, TipoCambio usa `(tc, m) => tc.CambiarMonedaOrigen(m)`.
 
 ### Api (`SiMaVeh.Api`)
-- Prefijo de ruta OData: `simaveh` (`UriConstants.PrefijoRutaOData`). El modelo EDM se construye en `Model/SiMaVehODataModelBuilder.cs`, una sola vez en `Startup`, y se registra como singleton `IEdmModel` (lo usa `UriParser`). **Cada entidad nueva que se exponga necesita su línea `Registrar<TBe, TBeId>(builder)` allí** (con `conExpand: false` si no tiene navegaciones), y las clases base abstractas (`Vehiculo`, `Persona`, `Recambio`, `TargetMantenimiento`) se declaran con `RegistrarAbstracta<T>`: sin entity set, pero con las mismas opciones de consulta, porque OData valida `$top`/`$count` de una navegación de colección con su tipo declarado (sin ellas, `Usuarios(k)/Vehiculos?$top=10` responde 400). Los comentarios de ese archivo explican el conflicto conocido entre `$expand` y `PageSize`.
+- Prefijo de ruta OData: `simaveh` (`UriConstants.PrefijoRutaOData`). El modelo EDM se construye en `Model/SiMaVehODataModelBuilder.cs`, una sola vez en `Program`, y se registra como singleton `IEdmModel` (`AgregarApi`) (lo usa `UriParser`). **Cada entidad nueva que se exponga necesita su línea `Registrar<TBe, TBeId>(builder)` allí** (con `conExpand: false` si no tiene navegaciones), y las clases base abstractas (`Vehiculo`, `Persona`, `Recambio`, `TargetMantenimiento`) se declaran con `RegistrarAbstracta<T>`: sin entity set, pero con las mismas opciones de consulta, porque OData valida `$top`/`$count` de una navegación de colección con su tipo declarado (sin ellas, `Usuarios(k)/Vehiculos?$top=10` responde 400). Los comentarios de ese archivo explican el conflicto conocido entre `$expand` y `PageSize`.
 - `Controllers/GenericController<TBe, TBeId>` provee Get, Get(key), Post, Put, Patch, Delete y métodos `DeleteRef` sin implementar (501). Los controllers concretos (`<Plural>Controller`, con el nombre del entity set) reciben `(IControllerParameter parameters, IRepository<TBe, TBeId> repository)`, heredan de él y agregan getters de propiedades (`GetNombre`, `GetPais`, `GetPartidos`, ...), implementados con `ObtenerPropiedad(key, entity => entity.X)`, y `CreateRef`/`DeleteRef`. En estos, `navigationProperty` se compara con los nombres de `entityTypeGetter` y el trabajo se delega en `IODataRelatedEntityAdder/Changer/Remover`, que parsean la URI del `$ref` (`Utils/UriParser`). [ProvinciasController.cs](SiMaVeh.Api/Controllers/ProvinciasController.cs) es el ejemplo de referencia.
 - Las dependencias de los controllers vienen agrupadas en un único `IControllerParameter` (`Controllers/Parametrization`).
-- Los errores los maneja un middleware de excepciones propio (`ErrorManagement/Middlewares`, conectado mediante `app.ConfigureCustomExceptionMiddleware()`), y `ErrorsBuilder` da formato a los errores de `ModelState`.
+- Los errores los maneja un middleware de excepciones propio (`ErrorManagement/Middlewares`, primero en `UsarPipelineApi`), y `ErrorsBuilder` da formato a los errores de `ModelState`.
 - El logging usa NLog (`nlog.config`).
 
 ### Contrato de la API (OpenAPI)
@@ -117,7 +115,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - **Roles**: `Administrador` y `Usuario` (`Api/Constants/Roles`). Al iniciar, `InicializadorIdentidad` (lo invoca `InicializadorBaseDatos`) crea los roles y, si no hay ningún administrador, la cuenta **`admin` / `admin`**. Esa cuenta se crea sin pasar por la política de contraseñas, queda con `DebeCambiarPassword` y deja un warning en el log mientras conserve esa contraseña. Se puede cambiar con `AdministradorInicial:Usuario/Password`.
 - **Política de contraseñas** para el resto de las cuentas: al menos 8 caracteres, con un número y una minúscula. Bloqueo de 5 minutos tras 5 intentos fallidos. Los mensajes de Identity están en español (`DescriptorErroresIdentidad`).
 - **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email`, `role` y `sello` (el security stamp de la cuenta), más `usuario_id` cuando la cuenta está vinculada (nombres en `Constants/ClaimsSeguridad`). Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (480) y `Jwt:Clave` (`OpcionesJwt`):
-  - `Jwt:Clave` es secreta y tiene que tener al menos 32 caracteres: va en user-secrets (`dotnet user-secrets set Jwt:Clave "<clave>" --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
+  - `Jwt:Clave` es secreta y tiene que tener al menos 32 caracteres: fuera de desarrollo va en una variable de entorno (`Jwt__Clave`), nunca en `appsettings`. En desarrollo se puede usar user-secrets (`dotnet user-secrets set Jwt:Clave "<clave>" --project SiMaVeh.Api`).
   - `ValidadorOpcionesJwt` la valida **al iniciar** (`ValidateOnStart`): sin clave, o con una clave corta, la API no arranca. En Development, si falta, `ConfiguradorOpcionesJwt` genera una efímera (los tokens dejan de valer al reiniciar).
   - La validación del token la configura `ConfiguradorJwtBearer`, con la clave de `IProveedorClaveFirma`, la misma que usa el generador.
 - **Vigencia de la sesión (security stamp)**:
@@ -128,7 +126,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
   - Los controllers (`AuthController`, `CuentasController`) heredan de `ControllerConResultados` y solo traducen ese resultado a HTTP.
   - `ICuentaActual` da la cuenta del pedido según los claims.
   - Modificar una cuenta (datos, roles y stamp) es **atómico**: va en una transacción del `SiMaVehIdentidadContext`, envuelta en `CreateExecutionStrategy().ExecuteAsync`, como exige `EnableRetryOnFailure`.
-- **Registro**: `Extensions/ServiceCollectionSeguridadExtension.AgregarSeguridad` (Identity, JWT, opciones, servicios) y `Extensions/MvcOptionsSeguridadExtension.AgregarFiltrosSeguridad`. Los servicios de seguridad se registran ahí explícitamente porque el host de tests no usa Lamar.
+- **Registro**: `Extensions/ServiceCollectionSeguridadExtension.AgregarSeguridad` (Identity, JWT, opciones, servicios) y `Extensions/MvcOptionsSeguridadExtension.AgregarFiltrosSeguridad`. Los servicios de seguridad se registran ahí explícitamente, en un solo lugar que comparten `Program` y el host de tests.
 - **Endpoints** (fuera del prefijo OData; rutas en `UriConstants.Auth*`, mensajes en `Constants/MensajesSeguridad`):
   - `POST /auth/login` (anónimo), `GET /auth/me` y `POST /auth/cambiar-password`.
   - `/auth/cuentas` (solo Administrador): listar, crear, modificar (rol, bloqueo, email, Usuario vinculado), restablecer contraseña y borrar. No permite borrar la cuenta propia ni dejar el sistema sin administradores activos.
@@ -168,7 +166,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
   - Los dos son singletons inyectados en `GeneradorContratoOpenApi` y registrados en `ApiRegistry`.
   - `ContratoSeguridadTests` verifica que las rutas descritas coincidan con los controllers.
 - **Tests**:
-  - `HostDePrueba` replica `Startup`: contenedor Lamar con los registries reales (Api, Domain, DataAccess), seguridad (`AgregarSeguridad`, `AgregarFiltrosSeguridad`) y validación. Usa bases EF InMemory propias de cada host, para el dominio y para Identity (en esta, las transacciones se ignoran). Acepta configuración y entorno, para probar la validación al iniciar.
+  - `HostDePrueba` replica `Program`: contenedor Lamar con los registries reales (Api, Domain, DataAccess), y las mismas extensiones de composición: seguridad (`AgregarSeguridad`), MVC/OData con los filtros y la validación (`AgregarApi`) y el pipeline (`UsarPipelineApi`, con el middleware de excepciones). No redirige a HTTPS. Usa bases EF InMemory propias de cada host, para el dominio y para Identity (en esta, las transacciones se ignoran). Acepta configuración y entorno, para probar la validación al iniciar.
   - `ClienteConAsync([usuarioId], roles)` / `TokenAsync(usuarioId, roles)` crean una **cuenta real** (con el Usuario vinculado que se indique) y devuelven un cliente o un token. Tiene que ser real porque la API rechaza los tokens de cuentas inexistentes.
   - `CrearUsuarioAsync()` y `EnDominioAsync(...)` preparan y verifican datos sin restricción de alcance. `InicializarIdentidadAsync()` reproduce la inicialización.
   - Clases de test:

@@ -8,7 +8,7 @@ namespace SiMaVeh.DataAccess.Extensions
     public static class MigrationBuilderSecuenciasExtension
     {
         /// <summary>
-        /// Lleva la secuencia identity del Id de la tabla al mayor Id cargado.
+        /// Deja la secuencia identity del Id de la tabla lista para entregar el mayor Id cargado + 1 (o 1, si la tabla esta vacia).
         /// </summary>
         /// <remarks>
         /// Los datos de seed (HasData) se insertan con Id fijos y PostgreSQL no avanza la secuencia:
@@ -19,6 +19,6 @@ namespace SiMaVeh.DataAccess.Extensions
         /// <param name="tabla">Nombre de la tabla (la raiz de la jerarquia, en TPT).</param>
         public static void SincronizarSecuenciaId(this MigrationBuilder migrationBuilder, string tabla) =>
             migrationBuilder.Sql(
-                $"SELECT setval(pg_get_serial_sequence('\"{tabla}\"', 'Id'), (SELECT COALESCE(MAX(\"Id\"), 1) FROM \"{tabla}\"));");
+                $"SELECT setval(pg_get_serial_sequence('\"{tabla}\"', 'Id'), (SELECT COALESCE(MAX(\"Id\"), 0) + 1 FROM \"{tabla}\"), false);");
     }
 }

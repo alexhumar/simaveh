@@ -10,14 +10,13 @@ Generar una migracion no requiere conexion a la base.
 Si la migracion inserta datos de seed en una tabla con Id autogenerado, agregar al final del Up:
 migrationBuilder.SincronizarSecuenciaId("<Tabla>");   (SiMaVeh.DataAccess.Extensions; lo verifica MigracionesTests)
 
-En la consola de NuGet package manager -> Seleccionar como proyecto determinado SiMaVeh.DataAccess
+Para eliminar la ultima migracion, si todavia no se aplico (mismos --project, --startup-project y --context):
+dotnet tool run dotnet-ef migrations remove --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext
 
+Si ya se aplico, primero volver la base a la anterior:
+dotnet tool run dotnet-ef database update [nombre_migracion_anterior] --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext
+
+Alternativa en Visual Studio (Package Manager Console, proyecto predeterminado = SiMaVeh.DataAccess):
 Add-Migration [nombre_migracion] -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations
-
-Para revertir ultima migracion:
-
 Update-Database [nombre_migracion_anterior]
-
-Luego, para eliminarla:
-
 Remove-Migration

@@ -5,7 +5,7 @@
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- xunit.v3.mtp-off: se ejecuta con VSTest (dotnet test clasico + coverlet.collector), compatible con el SDK 8 o posterior. -->
+    <!-- xunit.v3.mtp-off: se ejecuta con VSTest (dotnet test clasico + coverlet.collector), compatible con el SDK 10 o posterior. -->
   </PropertyGroup>
 
   <ItemGroup>
