@@ -7,7 +7,7 @@
         <Configuration>
           <Format>cobertura</Format>
           <!-- Se excluyen las migraciones (codigo generado por EF) y los proyectos de test. -->
-          <ExcludeByFile>**/Migrations/*.cs</ExcludeByFile>
+          <ExcludeByFile>**/Migrations/*.cs,**/MigrationsIdentidad/*.cs</ExcludeByFile>
           <Exclude>[*.Test]*</Exclude>
         </Configuration>
       </DataCollector>

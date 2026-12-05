@@ -14,5 +14,10 @@ namespace SiMaVeh.Api.Utils.Interfaces
         /// <param name="uri"></param>
         /// <returns></returns>
         TKey GetKeyFromRelatedEntityUri<TKey>(Uri uri);
+
+        /// <summary>
+        /// Entity set al que apunta la URI de una entidad (ej. "Usuarios" para .../simaveh/Usuarios(3)), o null.
+        /// </summary>
+        string GetEntitySetFromRelatedEntityUri(Uri uri);
     }
 }

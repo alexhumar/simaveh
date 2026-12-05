@@ -1,0 +1,94 @@
+# Dominio - Geografía y monedas
+
+## Jerarquía geográfica
+
+`Pais` → `Provincia` → `Partido` → `Localidad`. La base trae completas las de **Argentina** (23 provincias, con sus partidos o departamentos y sus localidades) y las de **Uruguay** (19 departamentos). Ver [datos iniciales](../03-datos-iniciales.md).
+
+Todas son compartidas: cualquier cuenta las ve y solo el Administrador las gestiona.
+
+### Pais
+
+**Entity set**: `Paises`. Clave: `Id` numérico.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| Nombre | texto | **Obligatorio** |
+
+| Relación | Cardinalidad | Destino | Asignación |
+| --- | --- | --- | --- |
+| Provincias | 1:N | Provincias | Agregar (no se quitan desde el país) |
+
+### Provincia
+
+Primera división del país (provincia en Argentina, departamento en Uruguay). **Entity set**: `Provincias`.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| Nombre | texto | **Obligatorio** |
+
+| Relación | Cardinalidad | Destino | Asignación |
+| --- | --- | --- | --- |
+| Pais | N:1 | Paises | Asignar |
+| Partidos | 1:N | Partidos | Agregar (no se quitan desde la provincia) |
+
+### Partido
+
+Segunda división (partido o departamento). **Entity set**: `Partidos`.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| Nombre | texto | **Obligatorio** |
+
+| Relación | Cardinalidad | Destino | Asignación |
+| --- | --- | --- | --- |
+| Provincia | N:1 | Provincias | Asignar |
+| Localidades | 1:N | Localidades | Agregar (no se quitan desde el partido) |
+
+Validación desactivada: `Provincia` obligatoria.
+
+### Localidad
+
+**Entity set**: `Localidades`.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| Nombre | texto | **Obligatorio** |
+| CPA | texto | **Obligatorio**. Código postal (argentino). No se valida el formato. |
+
+| Relación | Cardinalidad | Destino | Asignación |
+| --- | --- | --- | --- |
+| Partido | N:1 | Partidos | Asignar |
+
+Validación desactivada: `Partido` obligatorio.
+
+Reglas comunes: las relaciones son consistentes en ambos lados. Cambiar la provincia de un partido lo quita de la provincia anterior y lo agrega a la nueva, y lo mismo pasa en cada nivel.
+
+## Moneda
+
+**Entity set**: `Monedas`. **Clave de texto**: el código **ISO 4217** alfabético (`ARS`, `USD`, `EUR`), que se carga en el alta y no se puede cambiar. En la URL va entre comillas: `/simaveh/Monedas('ARS')`.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| Id | texto | Código ISO de la moneda. **Sin definir**: hoy no se valida el largo (3) ni el formato. |
+| Nombre | texto | **Obligatorio** |
+
+La base trae las ~180 monedas de la norma ISO 4217, con su nombre en español (ver [datos iniciales](../03-datos-iniciales.md)). Se usan en los montos de servicios y mantenimientos y en los tipos de cambio.
+
+## TipoCambio
+
+Cotización entre dos monedas en una fecha. **Entity set**: `TiposCambio`. Clave: `Id` numérico generado.
+
+| Propiedad | Tipo | Reglas |
+| --- | --- | --- |
+| CoeficienteCambio | decimal | `> 0`. Cuántas unidades de la moneda destino equivalen a una de la origen. |
+| Fecha | fecha y hora | Obligatoria |
+
+| Relación | Cardinalidad | Destino | Asignación |
+| --- | --- | --- | --- |
+| MonedaOrigen | N:1 | Monedas | Asignar |
+| MonedaDestino | N:1 | Monedas | Asignar |
+
+- Validación desactivada: que ambas monedas sean obligatorias y **distintas** entre sí.
+- **Sin definir**:
+  - El sentido exacto del coeficiente (origen → destino, como se describe arriba, es la lectura del nombre).
+  - Si los montos se deben convertir automáticamente en algún reporte. Hoy no hay conversión.

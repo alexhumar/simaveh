@@ -24,6 +24,7 @@ namespace SiMaVeh.DataAccess.Test.Helpers
             {
                 x.IncludeRegistry<DomainRegistry>();
                 x.IncludeRegistry<DataAccessRegistry>();
+                x.For<SiMaVeh.DataAccess.Model.Interfaces.IAlcanceDatos>().Use(new AlcanceDatosDePrueba());
                 x.AddDbContext<SiMaVehContext>(o => o.UseLazyLoadingProxies()
                     .UseMySql("server=localhost;database=simaveh", ServerVersion.Parse("10.11.0-mariadb")));
             });

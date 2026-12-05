@@ -27,6 +27,8 @@ namespace SiMaVeh.Api.Model
             //implicita, sino que la tengo que hacer con $skip y $top. Tampoco funciona si se parametriza a .Page().
 
             //Las clases abstractas no las declaro mediante EntitySet. Unicamente a las clases derivadas.
+            //Pero si necesitan opciones de consulta: OData valida $top, $count, etc. de una navegacion de coleccion con
+            //el tipo declarado (ej. Usuarios(k)/Vehiculos es una coleccion de Vehiculo). Sin ellas, $top queda en 0.
 
             var builder = new ODataConventionModelBuilder();
 
@@ -55,10 +57,7 @@ namespace SiMaVeh.Api.Model
             Registrar<Pieza, long>(builder);
             Registrar<PresionNeumatico, long>(builder);
             Registrar<Provincia, long>(builder);
-
-            builder.EntityType<Recambio>()
-                .Abstract();
-
+            RegistrarAbstracta<Recambio>(builder);
             Registrar<Reparador, long>(builder);
             Registrar<Repuesto, long>(builder);
             Registrar<ServicioReparador, long>(builder);
@@ -70,11 +69,41 @@ namespace SiMaVeh.Api.Model
             Registrar<TipoTelefono, long>(builder, conExpand: false);
             Registrar<UbicacionPieza, string>(builder, conExpand: false);
             Registrar<Usuario, long>(builder);
-
-            builder.EntityType<Vehiculo>()
-                .Abstract();
+            RegistrarAbstracta<Vehiculo>(builder);
+            RegistrarAbstracta<Persona>(builder);
+            RegistrarAbstracta<TargetMantenimiento>(builder, conExpand: false);
 
             return builder.GetEdmModel();
+        }
+
+        /// <summary>
+        /// Declara un tipo abstracto (sin EntitySet) con las opciones de consulta comunes, para las navegaciones
+        /// que lo tienen como tipo declarado.
+        /// </summary>
+        /// <typeparam name="TBe"></typeparam>
+        /// <param name="builder"></param>
+        /// <param name="conExpand">Si se habilita $expand (hasta ODataQueryConstants.MaxDepthNav niveles)</param>
+        private static void RegistrarAbstracta<TBe>(ODataConventionModelBuilder builder, bool conExpand = true) where TBe : class
+        {
+            HabilitarConsultas(builder.EntityType<TBe>().Abstract(), conExpand);
+        }
+
+        /// <summary>
+        /// Habilita $count, $filter, $orderby, paginado y $select, mas $expand cuando corresponde.
+        /// </summary>
+        private static void HabilitarConsultas<TBe>(EntityTypeConfiguration<TBe> entityType, bool conExpand) where TBe : class
+        {
+            entityType
+                .Count()
+                .Filter()
+                .OrderBy()
+                .Page()
+                .Select();
+
+            if (conExpand)
+            {
+                entityType.Expand(ODataQueryConstants.MaxDepthNav);
+            }
         }
 
         /// <summary>
@@ -88,18 +117,7 @@ namespace SiMaVeh.Api.Model
         private void Registrar<TBe, TBeId>(ODataConventionModelBuilder builder, bool conExpand = true) where TBe : DomainMember<TBeId>
         {
             builder.EntitySet<TBe>(entityTypeGetter.GetCollectionNameAsString<TBe, TBeId>());
-
-            var entityType = builder.EntityType<TBe>()
-                .Count()
-                .Filter()
-                .OrderBy()
-                .Page()
-                .Select();
-
-            if (conExpand)
-            {
-                entityType.Expand(ODataQueryConstants.MaxDepthNav);
-            }
+            HabilitarConsultas(builder.EntityType<TBe>(), conExpand);
         }
     }
 }

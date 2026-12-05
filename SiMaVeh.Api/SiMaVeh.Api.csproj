@@ -2,11 +2,17 @@
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
+    <UserSecretsId>simaveh-api</UserSecretsId>
   </PropertyGroup>
   
   <ItemGroup>
     <PackageReference Include="Lamar" Version="13.0.3" />
     <PackageReference Include="Lamar.Microsoft.DependencyInjection" Version="13.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.3">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.OData.Core" Version="7.21.6" />
     <PackageReference Include="Microsoft.OpenApi" Version="1.6.31" />
     <PackageReference Include="Microsoft.OpenApi.OData" Version="1.7.6" />

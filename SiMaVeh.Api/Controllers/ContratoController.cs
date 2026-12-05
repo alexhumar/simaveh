@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
@@ -10,6 +11,7 @@ namespace SiMaVeh.Api.Controllers
     /// </summary>
     /// <param name="generadorContrato"></param>
     [ApiController]
+    [AllowAnonymous]
     public class ContratoController(IGeneradorContratoOpenApi generadorContrato) : ControllerBase
     {
         private readonly IGeneradorContratoOpenApi generadorContrato = generadorContrato;

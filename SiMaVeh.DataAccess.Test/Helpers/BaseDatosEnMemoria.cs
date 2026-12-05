@@ -2,6 +2,7 @@ using Lamar;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using SiMaVeh.DataAccess.Model;
+using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain;
 using System;
 
@@ -17,6 +18,11 @@ namespace SiMaVeh.DataAccess.Test.Helpers
         private readonly Container container;
         private readonly Lamar.IContainer scopePrincipal;
 
+        /// <summary>
+        /// Alcance de datos de los filtros de propiedad (por defecto, sin restriccion). Se comparte entre scopes.
+        /// </summary>
+        public AlcanceDatosDePrueba Alcance { get; } = new();
+
         public BaseDatosEnMemoria(bool conSeed = false)
         {
             var nombre = Guid.NewGuid().ToString();
@@ -24,6 +30,7 @@ namespace SiMaVeh.DataAccess.Test.Helpers
             {
                 x.IncludeRegistry<DomainRegistry>();
                 x.IncludeRegistry<DataAccessRegistry>();
+                x.For<IAlcanceDatos>().Use(Alcance);
                 x.AddDbContext<SiMaVehContext>(o => o.UseLazyLoadingProxies().UseInMemoryDatabase(nombre));
             });
 

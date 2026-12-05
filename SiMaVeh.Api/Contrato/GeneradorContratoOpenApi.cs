@@ -13,6 +13,8 @@ using Microsoft.OpenApi.OData;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
+using SiMaVeh.Api.Seguridad;
+using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -47,6 +49,9 @@ namespace SiMaVeh.Api.Contrato
         private readonly IEdmModel edmModel;
         private readonly IActionDescriptorCollectionProvider acciones;
         private readonly IInformacionVersion informacionVersion;
+        private readonly IPoliticaAccesoEntidades politicaAcceso;
+        private readonly IDescriptorSeguridadContrato seguridad;
+        private readonly IDescriptorContratoAutenticacion autenticacion;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -57,11 +62,18 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="edmModel"></param>
         /// <param name="acciones"></param>
         /// <param name="informacionVersion"></param>
-        public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion)
+        /// <param name="politicaAcceso">Roles con escritura por entity set (x-simaveh-roles).</param>
+        /// <param name="seguridad">Esquema bearer, 401 y 403 en las operaciones.</param>
+        /// <param name="autenticacion">Operaciones de /auth, que no salen del modelo EDM.</param>
+        public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
+            IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion)
         {
             this.edmModel = edmModel;
             this.acciones = acciones;
             this.informacionVersion = informacionVersion;
+            this.politicaAcceso = politicaAcceso;
+            this.seguridad = seguridad;
+            this.autenticacion = autenticacion;
             documento = new(Generar);
             json = new(() => Documento.SerializeAsJson(OpenApiSpecVersion.OpenApi3_0));
             yaml = new(() => Documento.SerializeAsYaml(OpenApiSpecVersion.OpenApi3_0));
@@ -142,6 +154,7 @@ namespace SiMaVeh.Api.Contrato
                 }
 
                 Ajustar(operacion, analizada, ruta);
+                AplicarSeguridad(operacion, analizada, ruta.Metodo);
 
                 if (!resultado.Paths.TryGetValue(analizada.Path, out var item))
                 {
@@ -152,6 +165,8 @@ namespace SiMaVeh.Api.Contrato
             }
 
             AgregarVersion(resultado);
+            seguridad.AgregarEsquema(resultado);
+            autenticacion.Agregar(resultado);
 
             return resultado;
         }
@@ -162,7 +177,10 @@ namespace SiMaVeh.Api.Contrato
             "- Las colecciones admiten las opciones de consulta de OData indicadas en cada operacion ($filter, $select, $orderby, $top, $skip, $count y, donde corresponde, $expand).\n" +
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
-            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.";
+            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.\n" +
+            "- Autenticacion: `POST /auth/login` devuelve un token JWT que se envia en cada pedido como `Authorization: Bearer <token>`. " +
+            "Sin token valido se responde 401. La lectura esta permitida a cualquier cuenta; las operaciones de escritura indican en `x-simaveh-roles` " +
+            "los roles que pueden ejecutarlas (si no, 403).";
 
         /// <summary>
         /// Rutas OData registradas (forma con clave entre parentesis), sin las que siempre responden 501.
@@ -359,6 +377,18 @@ namespace SiMaVeh.Api.Contrato
                 return operacion;
             }
 
+            if (ruta.Navegacion != null && ruta.Navegacion.Type.IsCollection() && ruta.Sufijo == null && metodo == OperationType.Post)
+            {
+                //Alta desde el padre: el hijo se crea ya vinculado (ej. POST /Automoviles(1)/ServiciosReparadores).
+                var navegacion = ruta.Navegacion.Name;
+                var destino = ruta.Navegacion.ToEntityType().FullName();
+                operacion.OperationId = Id(ruta, $"Create{navegacion}");
+                operacion.Summary = $"Crea un elemento de {navegacion} ya vinculado a este/a {nombre}.";
+                operacion.RequestBody = Cuerpo($"Nuevo elemento de {navegacion}.", RefEsquema(destino));
+                operacion.Responses["201"] = Json("Entidad creada.", RefEsquema(destino));
+                return operacion;
+            }
+
             if (ruta.NavegacionParametrica && ruta.Sufijo == "$ref")
             {
                 //CreateRef: POST agrega a una coleccion, PUT cambia una navegacion simple. DeleteRef quita de una coleccion.
@@ -443,6 +473,36 @@ namespace SiMaVeh.Api.Contrato
             {
                 operacion.Responses["404"] = new OpenApiResponse { Description = "No existe una entidad con esa clave." };
             }
+        }
+
+        /// <summary>
+        /// Todas las operaciones OData requieren una cuenta autenticada; las de escritura, ademas, uno de los roles de la matriz de acceso.
+        /// </summary>
+        private void AplicarSeguridad(OpenApiOperation operacion, RutaAnalizada ruta, OperationType metodo)
+        {
+            seguridad.RequiereAutenticacion(operacion);
+
+            if (ruta.Conjunto != null && metodo is OperationType.Post or OperationType.Put or OperationType.Patch or OperationType.Delete)
+            {
+                var (operacionEntidad, navegacion) = OperacionDe(ruta, metodo);
+                seguridad.RequiereRoles(operacion, politicaAcceso.Roles(operacionEntidad, ruta.Conjunto.Name, navegacion));
+            }
+        }
+
+        /// <summary>
+        /// Operacion de la matriz de acceso para una ruta de escritura (la misma clasificacion que FiltroAccesoEntidades).
+        /// </summary>
+        private static (OperacionEntidad Operacion, string Navegacion) OperacionDe(RutaAnalizada ruta, OperationType metodo)
+        {
+            var esEntidad = ruta.ConClave && ruta.Propiedad == null && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null;
+
+            return metodo switch
+            {
+                OperationType.Post when ruta.Navegacion != null && ruta.Sufijo == null => (OperacionEntidad.AltaDesdePadre, ruta.Navegacion.Name),
+                OperationType.Post when !ruta.ConClave && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null => (OperacionEntidad.Alta, null),
+                OperationType.Delete when esEntidad => (OperacionEntidad.Baja, null),
+                _ => (OperacionEntidad.Modificacion, null)
+            };
         }
 
         private static void QuitarParametros(OpenApiOperation operacion, Func<string, bool> criterio)

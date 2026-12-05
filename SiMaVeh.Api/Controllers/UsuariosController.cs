@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.OData.Formatter;
 using Microsoft.AspNetCore.OData.Query;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Controllers.Parametrization.Interfaces;
+using SiMaVeh.DataAccess.Model.Interfaces;
+using System.Linq;
 using SiMaVeh.DataAccess.Repository;
 using SiMaVeh.Domain.Models;
 using System;
@@ -19,8 +21,27 @@ namespace SiMaVeh.Api.Controllers
     /// </remarks>
     /// <param name="parameters"></param>
     /// <param name="repository"></param>
-    public class UsuariosController(IControllerParameter parameters, IRepository<Usuario, long> repository) : GenericController<Usuario, long>(parameters, repository)
+    public class UsuariosController(IControllerParameter parameters, IRepository<Usuario, long> repository, IAlcanceDatos alcance)
+        : GenericController<Usuario, long>(parameters, repository)
     {
+        /// <summary>
+        /// Lista los Usuarios: un Usuario solo se ve a si mismo (Persona no tiene filtro global; el acceso por clave
+        /// lo controla FiltroPropiedadEntidades).
+        /// </summary>
+        [EnableQuery(PageSize = ODataQueryConstants.PageSize)]
+        public override IQueryable<Usuario> Get()
+        {
+            var usuarios = base.Get();
+
+            return alcance.SinRestriccion ? usuarios : usuarios.Where(u => u.Id == alcance.UsuarioId);
+        }
+
+        /// <summary>
+        /// Crea un telefono ya vinculado al Usuario (POST /Usuarios(key)/Telefonos).
+        /// </summary>
+        public Task<IActionResult> PostToTelefonos([FromODataUri] long key, [FromBody] Telefono telefono) =>
+            CrearDesdePadreAsync(key, telefono, (usuario, nuevo) => usuario.Agregar(nuevo));
+
 
         #region properties
 

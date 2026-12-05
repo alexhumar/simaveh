@@ -9,7 +9,10 @@ namespace SiMaVeh.Api
         public ApiRegistry()
         {
             //Singleton: el contrato se genera una sola vez a partir del modelo EDM y de las rutas registradas.
+            //Sus dependencias propias tambien son singleton (no tienen estado por pedido).
             For<IGeneradorContratoOpenApi>().Use<GeneradorContratoOpenApi>().Singleton();
+            For<IDescriptorSeguridadContrato>().Use<DescriptorSeguridadContrato>().Singleton();
+            For<IDescriptorContratoAutenticacion>().Use<DescriptorContratoAutenticacion>().Singleton();
 
             Scan(s =>
             {

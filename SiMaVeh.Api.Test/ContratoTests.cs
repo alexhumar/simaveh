@@ -281,7 +281,8 @@ namespace SiMaVeh.Api.Test
         {
             var rutas = RutasODataRegistradas().ToList();
 
-            foreach (var (path, item) in Documento.Paths.Where(p => p.Key != "/version"))
+            //Solo las rutas OData: /version y /auth/* se describen a mano (ver ContratoSeguridadTests).
+            foreach (var (path, item) in Documento.Paths.Where(p => p.Key.StartsWith(Prefijo)))
             {
                 foreach (var metodo in item.Operations.Keys)
                 {

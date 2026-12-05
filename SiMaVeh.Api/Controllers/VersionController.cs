@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SiMaVeh.Api.Utils.Interfaces;
 
@@ -8,6 +9,7 @@ namespace SiMaVeh.Api.Controllers
     /// </summary>
     /// <param name="informacionVersion"></param>
     [ApiController]
+    [AllowAnonymous]
     [Route("version")]
     public class VersionController(IInformacionVersion informacionVersion) : ControllerBase
     {
