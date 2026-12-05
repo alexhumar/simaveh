@@ -6,7 +6,7 @@ Especificación funcional de **SiMaVeh**, el sistema de administración y regist
 - La interfaz web tiene sus propias specs en el repositorio del front (`simaveh-ui/specs/`). Remiten a estas para todo lo que es dominio o API.
 - El **cómo** está implementado (clases, patrones, comandos) está en [AGENTS.md](../AGENTS.md). Las specs citan clases solo cuando ayuda a ubicar una regla.
 
-Versión vigente de la API: **0.10.0** (ver [historial](09-versionado.md)).
+Versión vigente de la API: **0.10.1** (ver [historial](09-versionado.md)).
 
 ## Índice
 

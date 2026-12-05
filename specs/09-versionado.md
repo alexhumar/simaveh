@@ -20,6 +20,7 @@
 | 0.8.1 | 2026-11-21 | Contrato OpenAPI (`/openapi.json`, `/openapi.yaml`) y Swagger UI |
 | 0.9.0 | 2026-12-02 | **Etapa 1 de roles**: login con JWT, cuentas (ASP.NET Identity), roles Administrador / Usuario, matriz de permisos por entity set, cuenta inicial `admin` y `x-simaveh-roles` en el contrato |
 | 0.9.1 | 2026-12-02 | La sesión se corta al instante ante cambios en la cuenta (security stamp), clave JWT validada al iniciar, modificación de cuentas atómica, mejoras de diseño (servicios inyectables) |
-| **0.10.0** | 2026-12-04 | **Etapa 2 de roles**: cada Usuario ve y gestiona solo lo suyo (filtros por cuenta), matriz por operación, altas desde el padre, dueño automático del automóvil, vínculo obligatorio de las cuentas de rol Usuario |
+| 0.10.0 | 2026-12-04 | **Etapa 2 de roles**: cada Usuario ve y gestiona solo lo suyo (filtros por cuenta), matriz por operación, altas desde el padre, dueño automático del automóvil, vínculo obligatorio de las cuentas de rol Usuario |
+| **0.10.1** | 2026-12-04 | Corrección: las navegaciones de colección a un tipo abstracto (`Usuarios(k)/Vehiculos`) rechazaban `$top`, `$count`, `$filter` y `$orderby` (400 "The limit of '0' for Top query has been exceeded"). Los tipos abstractos ahora tienen las mismas opciones de consulta que los concretos. |
 
 Compatibilidad con el front (`simaveh-ui`): la UI 0.4.x requiere la API 0.9.1 o posterior, y la UI 0.5.0 requiere la API 0.10.0 o posterior.

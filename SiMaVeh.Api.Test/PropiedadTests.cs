@@ -147,6 +147,25 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public async Task NavegacionATipoAbstracto_AceptaOpcionesDeConsulta()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            //Usuario.Vehiculos es una coleccion de Vehiculo (abstracto): OData valida $top/$count con ese tipo.
+            //Sin opciones de consulta en el tipo abstracto, $top=10 respondia 400 ("The limit of '0' for Top query").
+            foreach (var (cliente, usuarioId, auto) in new[] { (e.Ana, e.UsuarioAna, e.AutoAna), (e.Admin, e.UsuarioBeto, e.AutoBeto) })
+            {
+                var ruta = $"Usuarios({usuarioId})/Vehiculos?$top=10&$skip=0&$count=true&$orderby=Id&$filter=Id gt 0";
+                var respuesta = await cliente.GetAsync(Url(ruta), Ct);
+                Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+                var json = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync(Ct)).RootElement;
+                Assert.Equal(1, json.GetProperty("@odata.count").GetInt64());
+                Assert.Equal(auto, json.GetProperty("value")[0].GetProperty("Id").GetInt64());
+            }
+        }
+
+        [Fact]
         public async Task Telefonos_LosPropiosYLosDeReparadores()
         {
             var e = await EscenarioAsync();
