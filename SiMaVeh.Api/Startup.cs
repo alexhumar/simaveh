@@ -39,25 +39,23 @@ namespace SiMaVeh.Api
             var edmModel = odataModelBuilder.GetEdmModel();
             services.AddSingleton(edmModel);
 
+            //PostgreSQL (Npgsql). La contrasena no va en appsettings: la cadena completa se configura con user-secrets.
             var connection = configuration.GetConnectionString("DefaultConnection");
-            var serverVersion = ServerVersion.AutoDetect(connection);
             services
                 .AddDbContext<SiMaVehContext>(options => options
                     .UseLazyLoadingProxies()
-                    .UseMySql(connection,
-                              serverVersion,
-                              mySqlOptions =>
-                              {
-                                  //Esto es para reintentar automaticamente comandos fallidos a la BD. Lo habilite a raiz del uso de Migrations.
-                                  mySqlOptions.EnableRetryOnFailure().MigrationsAssembly(typeof(SiMaVehContext).Assembly.FullName);
-                              })
+                    .UseNpgsql(connection,
+                               npgsqlOptions =>
+                               {
+                                   //Esto es para reintentar automaticamente comandos fallidos a la BD. Lo habilite a raiz del uso de Migrations.
+                                   npgsqlOptions.EnableRetryOnFailure().MigrationsAssembly(typeof(SiMaVehContext).Assembly.FullName);
+                               })
                 );
 
             //Cuentas y roles (ASP.NET Identity): misma base, contexto y migraciones propios.
             services.AddDbContext<SiMaVehIdentidadContext>(options => options
-                .UseMySql(connection,
-                          serverVersion,
-                          mySqlOptions => mySqlOptions
+                .UseNpgsql(connection,
+                           npgsqlOptions => npgsqlOptions
                               .EnableRetryOnFailure()
                               .MigrationsAssembly(typeof(SiMaVehIdentidadContext).Assembly.FullName)
                               .MigrationsHistoryTable(SiMaVehIdentidadContext.TablaHistorialMigraciones)));
@@ -94,7 +92,7 @@ namespace SiMaVeh.Api
         /// </summary>
         /// <param name="app"></param>
         /// <param name="env"></param>
-        public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
+        public void Configure(IApplicationBuilder app, IWebHostEnvironment env) 
         {
             if (env.IsDevelopment())
             {

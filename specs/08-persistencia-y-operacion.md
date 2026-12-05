@@ -2,7 +2,7 @@
 
 ## Base de datos
 
-- **MySQL / MariaDB** (probada con MariaDB 12.3), con una base llamada `simaveh`. La versión del motor se detecta sola al conectar, así que la base tiene que estar accesible incluso para arrancar.
+- **PostgreSQL**, con una base llamada `simaveh`. Hasta la versión 0.10.1 era MySQL / MariaDB ([decisiones](decisiones.md)).
 - Hay dos esquemas lógicos dentro de la misma base:
 
 | Contexto | Contenido | Historial de migraciones |
@@ -14,6 +14,9 @@
 - Relaciones N:M con tabla intermedia propia: `MarcaCategoriaMarca`, `KitRepuesto`, `ModeloVehiculoAceite`, `ModeloVehiculoFuenteEnergia`, `ModeloVehiculoPresionNeumatico`, `ModeloVehiculoRepuesto`, `ReparadorEntidadReparadora`.
 - La cuenta guarda el Id de su persona (`UsuarioId`) en la tabla de identidad. No hay clave foránea entre los dos contextos: la consistencia la cuida la API (validaciones al vincular y compensación).
 - Reintentos automáticos ante fallas transitorias de conexión.
+- **Fechas sin zona horaria**: las fechas del dominio (inicio y fin del servicio reparador, fecha del tipo de cambio) se guardan como `timestamp without time zone`, igual que el `datetime` de MySQL. Se guarda el valor recibido, sin conversión.
+- **Ids autogenerados y datos iniciales**: los datos iniciales tienen Id fijos. Después de insertarlos, la migración lleva la secuencia de cada tabla al mayor Id cargado, para que las altas siguientes no choquen con ellos.
+- **Comparaciones de texto sensibles a mayúsculas**: PostgreSQL distingue mayúsculas y minúsculas. Por ejemplo, `$filter=Nombre eq 'argentina'` no encuentra "Argentina" (con MySQL sí lo encontraba). El login no se ve afectado: Identity compara nombres normalizados.
 
 ### Borrado
 
@@ -36,7 +39,7 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 
 | Clave | Descripción | Dónde |
 | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base | `appsettings.json` (ver [pendientes](pendientes.md)) |
+| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. `appsettings.json` trae una sin contraseña (`Host=localhost;Port=5432;Database=simaveh;Username=postgres`). **La contraseña es secreta.** | user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<contraseña>" --project SiMaVeh.Api`) o variable de entorno `ConnectionStrings__DefaultConnection` |
 | `Jwt:Clave` | Clave de firma de tokens, ≥ 32 caracteres. **Secreta.** | user-secrets o variable de entorno `Jwt__Clave` |
 | `Jwt:Emisor`, `Jwt:Audiencia` | Por defecto `SiMaVeh` | Opcional |
 | `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |
@@ -44,10 +47,10 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 
 ## Logs
 
-- NLog, en tres destinos:
+- NLog, en dos destinos:
   - `c:\Logs\SiMaVeh\SMV_LogFile.log`: todo.
   - `c:\Logs\SiMaVeh\SMV_OWN_LogFile.log`: todo, sin el detalle informativo de Microsoft.
-  - Tabla `Log` de la base: advertencias y errores. La tabla se crea con el script `Documentation/Scripts/SMV_0.6/1.SMV_CREATE_TABLE_LOG.sql`; no la crean las migraciones.
+- El destino en la tabla `Log` de la base se quitó en la 0.11.0: dependía de un proveedor MySQL que no estaba instalado, y la tabla no la creaban las migraciones.
 - Al arrancar se registra la versión de la aplicación.
 - Los errores no controlados se registran y el cliente recibe un 500 genérico ([04](04-api-odata.md#errores)).
 

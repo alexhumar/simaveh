@@ -4,10 +4,12 @@ La especificacion funcional del sistema (dominio, reglas, endpoints, seguridad, 
 
 ## Comenzar:
 - Clonar el repositorio.
-- Instalar un motor mysql compatible (por ejemplo MariaDB).
-- Configurar un usuario especifico de sql para no utilizar el usuario root en caso que se considere pertinente.
+- Instalar el SDK de .NET 10 o posterior.
+- Instalar PostgreSQL.
+- Configurar un usuario especifico para no utilizar el usuario postgres, si se considera pertinente.
 - Crear en el motor una base de datos denominada: simaveh.
-- En caso de ser necesario ajustar el connectionstring del appsettings.json.
+- Configurar la cadena de conexion, con su contrasena, en user-secrets (no en el appsettings.json):
+  `dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<contrasena>" --project SiMaVeh.Api`
 - Al ejecutarse la solucion se generaran las tablas del modelo de datos y se inicializaran las tablas "fixture" con los datos necesarios para comenzar a utilizar la API.
 
 ## Contrato de la API:

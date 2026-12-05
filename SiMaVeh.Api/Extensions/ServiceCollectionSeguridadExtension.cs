@@ -18,7 +18,7 @@ namespace SiMaVeh.Api.Extensions
     /// </summary>
     /// <remarks>
     /// Los servicios se registran explicitamente (no por la convencion de Lamar) porque el host de pruebas no usa Lamar.
-    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: MySQL en Startup, InMemory en tests.
+    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: PostgreSQL en Startup, InMemory en tests.
     /// </remarks>
     public static class ServiceCollectionSeguridadExtension
     {

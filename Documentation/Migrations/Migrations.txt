@@ -1,3 +1,15 @@
+Por CLI (desde la raiz del repositorio; dotnet-ef es una herramienta local: dotnet tool restore):
+
+Dominio:
+dotnet tool run dotnet-ef migrations add [nombre_migracion] --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext -o Migrations
+
+Identity:
+dotnet tool run dotnet-ef migrations add [nombre_migracion] --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehIdentidadContext -o MigrationsIdentidad
+
+Generar una migracion no requiere conexion a la base.
+Si la migracion inserta datos de seed en una tabla con Id autogenerado, agregar al final del Up:
+migrationBuilder.SincronizarSecuenciaId("<Tabla>");   (SiMaVeh.DataAccess.Extensions; lo verifica MigracionesTests)
+
 En la consola de NuGet package manager -> Seleccionar como proyecto determinado SiMaVeh.DataAccess
 
 Add-Migration [nombre_migracion] -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations

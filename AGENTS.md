@@ -4,7 +4,7 @@ Este archivo orienta a los agentes de código (Claude Code, Codex, Copilot, Curs
 
 ## Descripción general
 
-SiMaVeh es una API REST OData en ASP.NET Core (.NET 8) para la administración y el registro de mantenimientos vehiculares. El código, los identificadores, los comentarios y los mensajes de commit están en español; respetar esa convención.
+SiMaVeh es una API REST OData en ASP.NET Core (.NET 10, LTS) para la administración y el registro de mantenimientos vehiculares. El código, los identificadores, los comentarios y los mensajes de commit están en español; respetar esa convención.
 
 ## Specs
 
@@ -34,22 +34,29 @@ dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage" 
 - Para publicar una versión: crear el tag `SMV_<MAYOR>.<MENOR>` (la convención de los tags existentes, `SMV_0.3` … `SMV_0.7`) y subir `<Version>` para la próxima.
 
 ### Tests
-- xUnit v3 con el paquete `xunit.v3.mtp-off`: corre sobre VSTest (`dotnet test` clásico + coverlet.collector), compatible con el SDK 8 y el 10. No cambiarlo por `xunit.v3` sin optar por Microsoft Testing Platform: con el SDK 10, `dotnet test` falla.
+- xUnit v3 con el paquete `xunit.v3.mtp-off`: corre sobre VSTest (`dotnet test` clásico + coverlet.collector), compatible con el SDK 10 y posteriores. No cambiarlo por `xunit.v3` sin optar por Microsoft Testing Platform: desde el SDK 10, `dotnet test` falla.
 - `SiMaVeh.Domain.Test`: lógica de negocio. `Helpers/Crear` es la fábrica de entidades válidas. Las relaciones bidireccionales heredan de `RelacionBidireccionalTests<TPadre, THijo>`, que es una base genérica con todos los casos; las unidireccionales, la igualdad, los `ToString` y los validadores son theories con un diccionario de casos indexado por nombre. Hay tests de integridad de los fixtures de seed (`Fixtures/FixturesTests`) y de autodescubrimiento en el `DomainRegistry`.
-- `SiMaVeh.DataAccess.Test`: `Helpers/BaseDatosEnMemoria` usa EF InMemory con el contenedor real; `EnNuevoScope` verifica que los cambios quedaron persistidos. `Helpers/ModeloMySql` construye el modelo con Pomelo sin conectarse (modelo de diseño, que incluye los datos de seed) para verificar tablas, claves y seed.
+- `SiMaVeh.DataAccess.Test`: `Helpers/BaseDatosEnMemoria` usa EF InMemory con el contenedor real; `EnNuevoScope` verifica que los cambios quedaron persistidos. `Helpers/ModeloPostgreSql` construye los contextos (dominio e Identity) con Npgsql sin conectarse, y expone el modelo de diseño, que incluye los datos de seed. Con él se verifican tablas, claves, seed y migraciones: `MigracionesTests` controla que no haya cambios del modelo sin migrar y que las secuencias se sincronicen después del seed.
 - `SiMaVeh.Api.Test`: tests de la capa Api. Para pruebas HTTP se usa un host en memoria (TestServer) con la misma configuración de MVC/OData que `Startup`, sin base de datos (ver `VersionTests` y `Helpers/HostDePrueba`). Ese host necesita registrar como application part el ensamblado de Microsoft.AspNetCore.OData para que `$metadata` responda.
 - Los defectos conocidos del código o de los datos se documentan como `[Fact(Skip = "BUG: ...")]`, con el comportamiento correcto como aserción. Al corregir un defecto, quitar el `Skip` del test correspondiente.
 
 ### Base de datos / migraciones
 
-- Requiere MySQL/MariaDB con una base de datos llamada `simaveh`. El connection string es `ConnectionStrings:DefaultConnection` en [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json). Proveedor: Pomelo, con `ServerVersion.AutoDetect`, por lo que se necesita una BD accesible incluso al arrancar.
+- Requiere PostgreSQL con una base de datos llamada `simaveh`. Proveedor: Npgsql (`UseNpgsql`), y generar migraciones no requiere conexión.
+- El connection string es `ConnectionStrings:DefaultConnection`. [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json) trae uno sin contraseña. El completo va en user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<clave>" --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
 - Al iniciar, el servicio `Inicializacion/InicializadorBaseDatos` (un `IHostedService`, que corre antes de atender pedidos) aplica las migraciones pendientes del dominio (incluidos los datos de seed) y las de Identity, y crea los roles y el administrador inicial.
 - Las migraciones están en `SiMaVeh.DataAcces/Migrations`. Según [Documentation/Migrations/Migrations.txt](Documentation/Migrations/Migrations.txt) (Package Manager Console, proyecto predeterminado = SiMaVeh.DataAccess):
   - `Add-Migration <nombre> -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations`
   - Revertir: `Update-Database <migracion_anterior>` y luego `Remove-Migration`
   - Equivalente por CLI: `dotnet ef migrations add <nombre> --project SiMaVeh.DataAcces --startup-project SiMaVeh.Api --context SiMaVehContext -o Migrations`. El proyecto de inicio es necesario porque `SiMaVehContext` recibe su seeder y su configurador por inyección de dependencias.
 - Los datos de seed se aplican mediante `HasData`. **Cualquier cambio en los datos de los fixtures requiere una nueva migración.**
-- El snapshot se generó con EF Core 5. Por eso, el modelo actual (EF Core 8) tiene diferencias de anotación pendientes (`AlterColumn` sobre los Id), y una migración autogenerada las va a incluir. Para correcciones de datos puntuales se usan migraciones escritas a mano con SQL (ver `20261121120000_CorreccionDatosSeedMonedaYTipoDocumento`), actualizando a mano el snapshot.
+- Las migraciones se reiniciaron en la 0.11.0, al pasar a PostgreSQL: hay una inicial por contexto (`InicialPostgreSql`, `InicialIdentidad`).
+  - Desde EF Core 9, `MigrateAsync` falla si el modelo difiere del snapshot. `MigracionesTests` lo verifica con `HasPendingModelChanges()`: si falla, falta generar una migración.
+- **Secuencias y seed**: PostgreSQL no avanza la secuencia identity al insertar datos de seed con Id fijos.
+  - Toda migración que inserte seed en una tabla con Id autogenerado llama al final del `Up` a `migrationBuilder.SincronizarSecuenciaId("<Tabla>")` (`DataAcces/Extensions`), con la tabla raíz en TPT.
+  - `MigracionesTests` falla si falta.
+- **Fechas**: `ConfiguradorFechas` mapea toda propiedad `DateTime` a `timestamp without time zone`. Npgsql, por defecto, usa `timestamptz` y rechaza las fechas que no son UTC.
+- **Texto**: PostgreSQL distingue mayúsculas en las comparaciones (`$filter`).
 
 Nota: la carpeta del proyecto DataAccess está mal escrita como `SiMaVeh.DataAcces/`, pero el archivo csproj y el namespace son `SiMaVeh.DataAccess`.
 
@@ -170,7 +177,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.
-2. DataAccess: `DbSet` en `SiMaVehContext`, los cambios necesarios en configuradores o entidades intermedias, el seeder si corresponde (se registra solo), y luego una migración.
+2. DataAccess: `DbSet` en `SiMaVehContext`, los cambios necesarios en configuradores o entidades intermedias, el seeder si corresponde (se registra solo), y luego una migración (con `SincronizarSecuenciaId` si tiene seed e Id autogenerado).
 3. Api: `Registrar<...>` en `SiMaVehODataModelBuilder` y un controller que herede de `GenericController` y reciba `IControllerParameter` e `IRepository<,>`.
 4. Seguridad: si la entidad la escribe también el rol Usuario, agregarla en `PoliticaAccesoEntidades` (por defecto queda solo para Administrador) y en los casos de `SeguridadTests`.
 5. Propiedad: si la entidad pertenece a un Usuario (directa o indirectamente), agregar su filtro en `ConfiguradorFiltrosPropiedad`, siguiendo la cadena hasta el Usuario.

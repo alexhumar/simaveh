@@ -34,7 +34,7 @@ namespace SiMaVeh.Api.Test.Helpers
     /// <summary>
     /// Host en memoria con la misma configuracion que Startup: contenedor Lamar con los registries reales
     /// (Api, Domain, DataAccess), MVC/OData, seguridad y validacion. Las bases (dominio e Identity) son EF InMemory,
-    /// vacias y propias de cada host. No usa MySQL ni aplica migraciones.
+    /// vacias y propias de cada host. No usa PostgreSQL ni aplica migraciones.
     /// </summary>
     public static class HostDePrueba
     {

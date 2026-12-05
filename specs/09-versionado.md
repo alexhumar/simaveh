@@ -22,5 +22,6 @@
 | 0.9.1 | 2026-12-02 | La sesión se corta al instante ante cambios en la cuenta (security stamp), clave JWT validada al iniciar, modificación de cuentas atómica, mejoras de diseño (servicios inyectables) |
 | 0.10.0 | 2026-12-04 | **Etapa 2 de roles**: cada Usuario ve y gestiona solo lo suyo (filtros por cuenta), matriz por operación, altas desde el padre, dueño automático del automóvil, vínculo obligatorio de las cuentas de rol Usuario |
 | **0.10.1** | 2026-12-04 | Corrección: las navegaciones de colección a un tipo abstracto (`Usuarios(k)/Vehiculos`) rechazaban `$top`, `$count`, `$filter` y `$orderby` (400 "The limit of '0' for Top query has been exceeded"). Los tipos abstractos ahora tienen las mismas opciones de consulta que los concretos. |
+| **0.11.0** | 2026-12-05 | **.NET 10 (LTS) y PostgreSQL**: paso de .NET 8 (sin soporte) a .NET 10 y EF Core 10; la base pasa de MySQL / MariaDB a PostgreSQL. Las migraciones se reinician, con una inicial por contexto. Las comparaciones de texto pasan a distinguir mayúsculas. El contrato HTTP no cambia. |
 
 Compatibilidad con el front (`simaveh-ui`): la UI 0.4.x requiere la API 0.9.1 o posterior, y la UI 0.5.0 requiere la API 0.10.0 o posterior.
