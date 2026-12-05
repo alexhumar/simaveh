@@ -5,11 +5,13 @@ La especificacion funcional del sistema (dominio, reglas, endpoints, seguridad, 
 ## Comenzar:
 - Clonar el repositorio.
 - Instalar el SDK de .NET 10 o posterior.
-- Instalar PostgreSQL.
-- Configurar un usuario especifico para no utilizar el usuario postgres, si se considera pertinente.
-- Crear en el motor una base de datos denominada: simaveh.
-- Configurar la cadena de conexion, con su contrasena, en user-secrets (no en el appsettings.json):
-  `dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<contrasena>" --project SiMaVeh.Api`
+- Base de datos PostgreSQL, con Docker (recomendado):
+  - Instalar Docker Desktop y abrirlo.
+  - Desde la raiz del repositorio: `docker compose up -d`. Levanta PostgreSQL 18 en localhost:5432, con la base `simaveh` y el usuario de desarrollo `simaveh-usr` / `simaveh` (los mismos de `appsettings.Development.json`, sin pasos adicionales).
+  - `docker compose down` la detiene; `docker compose down -v` ademas borra los datos.
+- Alternativa sin Docker: instalar PostgreSQL y crear el usuario `simaveh-usr` (contrasena `simaveh`) y la base `simaveh` de su propiedad.
+- Fuera de desarrollo, la cadena de conexion con contrasena va en user-secrets o en una variable de entorno, nunca en el appsettings.json:
+  `dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=<servidor>;Port=5432;Database=simaveh;Username=<usuario>;Password=<contrasena>" --project SiMaVeh.Api`
 - Al ejecutarse la solucion se generaran las tablas del modelo de datos y se inicializaran las tablas "fixture" con los datos necesarios para comenzar a utilizar la API.
 
 ## Contrato de la API:

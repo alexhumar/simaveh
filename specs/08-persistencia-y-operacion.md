@@ -3,6 +3,7 @@
 ## Base de datos
 
 - **PostgreSQL**, con una base llamada `simaveh`. Hasta la versión 0.10.1 era MySQL / MariaDB ([decisiones](decisiones.md)).
+- **En desarrollo**, la base corre en Docker: `compose.yaml` levanta PostgreSQL 18 en `localhost:5432` con el usuario `simaveh-usr` / `simaveh` (`docker compose up -d`). Es una credencial fija y versionada, **solo de desarrollo**. Los datos persisten en un volumen hasta `docker compose down -v`.
 - Hay dos esquemas lógicos dentro de la misma base:
 
 | Contexto | Contenido | Historial de migraciones |
@@ -39,7 +40,7 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 
 | Clave | Descripción | Dónde |
 | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. `appsettings.json` trae una sin contraseña (`Host=localhost;Port=5432;Database=simaveh;Username=postgres`). **La contraseña es secreta.** | user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<contraseña>" --project SiMaVeh.Api`) o variable de entorno `ConnectionStrings__DefaultConnection` |
+| `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. En desarrollo, `appsettings.Development.json` trae la completa del contenedor de Docker (`simaveh-usr` / `simaveh`). `appsettings.json` trae una sin contraseña. **Fuera de desarrollo, la contraseña es secreta.** | Desarrollo: `appsettings.Development.json`. Otros ambientes: user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "..." --project SiMaVeh.Api`) o variable de entorno `ConnectionStrings__DefaultConnection`, que tienen prioridad. |
 | `Jwt:Clave` | Clave de firma de tokens, ≥ 32 caracteres. **Secreta.** | user-secrets o variable de entorno `Jwt__Clave` |
 | `Jwt:Emisor`, `Jwt:Audiencia` | Por defecto `SiMaVeh` | Opcional |
 | `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |

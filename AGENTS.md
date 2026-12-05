@@ -20,6 +20,7 @@ SiMaVeh es una API REST OData en ASP.NET Core (.NET 10, LTS) para la administrac
 ## Comandos
 
 ```bash
+docker compose up -d                        # PostgreSQL 18 de desarrollo en localhost:5432 (simaveh-usr/simaveh); down -v borra los datos
 dotnet build SiMaVeh.sln
 dotnet run --project SiMaVeh.Api            # abre Swagger UI: https://localhost:5001/swagger (OData: /simaveh, requiere sesión; contrato: /openapi.json; login: POST /auth/login, admin/admin)
 dotnet tool restore                         # herramientas locales (dotnet-ef)
@@ -43,7 +44,10 @@ dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage" 
 ### Base de datos / migraciones
 
 - Requiere PostgreSQL con una base de datos llamada `simaveh`. Proveedor: Npgsql (`UseNpgsql`), y generar migraciones no requiere conexión.
-- El connection string es `ConnectionStrings:DefaultConnection`. [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json) trae uno sin contraseña. El completo va en user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "Host=localhost;Port=5432;Database=simaveh;Username=postgres;Password=<clave>" --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
+- En desarrollo, la base la levanta [compose.yaml](compose.yaml) (`docker compose up -d`) con la credencial fija de desarrollo `simaveh-usr` / `simaveh`. Es la misma de [SiMaVeh.Api/appsettings.Development.json](SiMaVeh.Api/appsettings.Development.json), así que no hace falta configurar nada más.
+- El connection string es `ConnectionStrings:DefaultConnection`. [SiMaVeh.Api/appsettings.json](SiMaVeh.Api/appsettings.json) trae uno sin contraseña.
+  - Fuera de desarrollo, el completo va en user-secrets (`dotnet user-secrets set ConnectionStrings:DefaultConnection "..." --project SiMaVeh.Api`) o en una variable de entorno, nunca en `appsettings`.
+  - Ambos tienen prioridad sobre `appsettings.Development.json`.
 - Al iniciar, el servicio `Inicializacion/InicializadorBaseDatos` (un `IHostedService`, que corre antes de atender pedidos) aplica las migraciones pendientes del dominio (incluidos los datos de seed) y las de Identity, y crea los roles y el administrador inicial.
 - Las migraciones están en `SiMaVeh.DataAcces/Migrations`. Según [Documentation/Migrations/Migrations.txt](Documentation/Migrations/Migrations.txt) (Package Manager Console, proyecto predeterminado = SiMaVeh.DataAccess):
   - `Add-Migration <nombre> -context SiMaVeh.DataAccess.Model.SiMaVehContext -o Migrations`
@@ -104,7 +108,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - Lo genera `Contrato/GeneradorContratoOpenApi`, registrado como singleton en `ApiRegistry`. **Los paths salen de las rutas que el router de OData realmente registra** (`IActionDescriptorCollectionProvider`), así que el contrato se actualiza solo al agregar o quitar acciones en los controllers. Los esquemas y los parámetros de consulta vienen de la conversión del modelo EDM (`Microsoft.OpenApi.OData`). Si esa conversión ya describe una ruta registrada, se reutiliza su operación; si no (PUT, getters de propiedades, `$ref`, `$metadata`), la operación se arma desde el EDM.
 - Exclusiones intencionales: la forma duplicada con la clave como segmento (`/Provincias/{key}`), los `DeleteRef` heredados de `GenericController` (siempre responden 501) y los `$ref` sobre entidades sin navegaciones del tipo que corresponde (POST y DELETE usan navegaciones de colección; PUT, navegaciones simples). Además, `$search` no se anuncia (no está habilitado), `$expand` solo donde el modelo lo permite, y las opciones de consulta solo en acciones con `[EnableQuery]`.
 - Si aparece una forma de ruta que el generador no sabe describir, lanza `NotSupportedException` y fallan los tests de `ContratoTests`. Esos tests también verifican que cada operación del contrato tenga una ruta registrada y viceversa.
-- Versiones: `Microsoft.OpenApi.OData` 1.7.x es la línea compatible con OData 8 (Microsoft.OData.Edm 7.x). Por eso `Microsoft.OData.Core` está fijado en la misma versión que Edm (7.21.6). Al subir a Microsoft.AspNetCore.OData 9, pasar a `Microsoft.OpenApi.OData` 3.x.
+- Versiones: `Microsoft.OpenApi.OData` 1.7.x es la línea compatible con OData 8 (Microsoft.OData.Edm 7.x). Por eso `Microsoft.OData.Core` está fijado en la misma versión que Edm (7.22.0). Al subir a Microsoft.AspNetCore.OData 9, pasar a `Microsoft.OpenApi.OData` 3.x.
 
 ### Seguridad (autenticación y roles)
 - **Cuentas**: ASP.NET Identity con `Cuenta : IdentityUser<long>` (`DataAcces/Model/Identidad`), que tiene `UsuarioId` (vínculo opcional y único con el `Usuario` del dominio) y `DebeCambiarPassword`. Usa su propio contexto, `SiMaVehIdentidadContext`, contra la misma base, con migraciones en `SiMaVeh.DataAcces/MigrationsIdentidad` y tabla de historial `__EFMigrationsHistoryIdentidad`. No toca el snapshot del dominio. Para crear una migración de Identity:

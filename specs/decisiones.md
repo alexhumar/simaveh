@@ -18,6 +18,7 @@ Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuar
 - **Las comparaciones de texto distinguen mayúsculas** (comportamiento por defecto de PostgreSQL). No se agregó una collation insensible: la aplicación no está en producción y las collations no deterministas de PostgreSQL no admiten `LIKE` (`contains` de OData).
 - **Se quitó el log a la tabla `Log`**: nunca funcionó (no estaba el proveedor instalado y la tabla no la creaban las migraciones).
 - **La cadena de conexión con contraseña sale de `appsettings.json`**: se configura con user-secrets o una variable de entorno, como la clave JWT.
+- **PostgreSQL de desarrollo en Docker Compose** (`compose.yaml`, pedido del usuario), por ser lo más práctico. La credencial de desarrollo es fija: `simaveh-usr` / `simaveh`. El usuario aceptó que no es segura, para simplificar el desarrollo. Va versionada en `compose.yaml` y en `appsettings.Development.json`, que solo se usa en desarrollo: es la excepción a la regla anterior. En otros ambientes la contraseña sigue yendo en user-secrets o en variables de entorno.
 - **Paquetes con versión mayor nueva que no exige .NET 10, postergados**: OData 9 (con Microsoft.OpenApi.OData 3.x), NLog 6 y Swashbuckle UI 11. Ver [pendientes](pendientes.md).
 
 ## 2026-12-05 — Página de inicio en desarrollo
