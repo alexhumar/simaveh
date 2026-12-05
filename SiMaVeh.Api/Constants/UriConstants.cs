@@ -3,5 +3,50 @@
     public class UriConstants
     {
         public const string PrefijoRutaOData = "simaveh";
+
+        /// <summary>
+        /// Ruta del contrato OpenAPI en JSON (fuera del prefijo OData).
+        /// </summary>
+        public const string ContratoOpenApiJson = "openapi.json";
+
+        /// <summary>
+        /// Ruta del contrato OpenAPI en YAML (fuera del prefijo OData).
+        /// </summary>
+        public const string ContratoOpenApiYaml = "openapi.yaml";
+
+        /// <summary>
+        /// Prefijo de la interfaz Swagger UI para explorar el contrato.
+        /// </summary>
+        public const string PrefijoSwaggerUI = "swagger";
+
+        /// <summary>
+        /// Prefijo de las rutas de sesion (fuera del prefijo OData).
+        /// </summary>
+        public const string Auth = "auth";
+
+        /// <summary>
+        /// Inicio de sesion, relativo a <see cref="Auth"/>.
+        /// </summary>
+        public const string AuthLogin = "login";
+
+        /// <summary>
+        /// Cuenta de la sesion actual, relativo a <see cref="Auth"/>.
+        /// </summary>
+        public const string AuthMe = "me";
+
+        /// <summary>
+        /// Cambio de la contrasena propia, relativo a <see cref="Auth"/>.
+        /// </summary>
+        public const string AuthCambiarPassword = "cambiar-password";
+
+        /// <summary>
+        /// Administracion de cuentas.
+        /// </summary>
+        public const string AuthCuentas = Auth + "/cuentas";
+
+        /// <summary>
+        /// Restablecimiento de la contrasena de una cuenta, relativo a <see cref="AuthCuentas"/>/{id}.
+        /// </summary>
+        public const string AuthCuentasPassword = "password";
     }
 }

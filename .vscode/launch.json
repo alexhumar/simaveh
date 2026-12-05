@@ -12,17 +12,17 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/SiMaVeh.Api/bin/Debug/net5.0/SiMaVeh.Api.dll",
+            "program": "${workspaceFolder}/SiMaVeh.Api/bin/Debug/net8.0/SiMaVeh.Api.dll",
             "args": [],
             "cwd": "${workspaceFolder}/SiMaVeh.Api",
             "stopAtEntry": false,
             "internalConsoleOptions": "openOnSessionStart",
             "launchBrowser": {
                 "enabled": true,
-                "args": "${auto-detect-url}",
+                "args": "${auto-detect-url}/swagger",
                 "windows": {
                     "command": "cmd.exe",
-                    "args": "/C start ${auto-detect-url}"
+                    "args": "/C start ${auto-detect-url}/swagger"
                 },
                 "osx": {
                     "command": "open"

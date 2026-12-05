@@ -1,0 +1,43 @@
+# Pendientes
+
+Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al resolver un punto, se quita de acá y se documenta en la spec que corresponda (y en [decisiones](decisiones.md) si hubo una decisión).
+
+## Defectos o comportamientos a revisar
+
+| Tema | Detalle |
+| --- | --- |
+| **Paginación del servidor vs `$top`** | Las colecciones devuelven a lo sumo 25 elementos por respuesta (`PageSize`). Si un cliente pide `$top=50`, recibe 25 más un `@odata.nextLink`. El front ofrece 50 y 100 filas por página, así que esas opciones mostrarían 25 y la paginación saltearía registros. **A verificar** contra la API levantada; después, decidir si se sube el límite o se ajusta el front. |
+| **Relación simple no vaciable** | No hay `DELETE .../Navegacion/$ref` para relaciones simples. Una vez asignada (ej. la marca de un grupo), solo se puede reemplazar, no quitar. Además, cambiarla a nulo no tiene efecto en el dominio. |
+| **Borrado de entidades referenciadas** | No hay regla para borrar algo que otras entidades referencian (una Marca con grupos, un País con provincias). Según lo cargado en memoria, la referencia puede quedar en nulo o fallar con un 500. |
+| **Altas con relaciones no atómicas** | Crear una entidad con relaciones son varios pedidos (POST + `$ref`). Si falla un `$ref`, queda creada sin esa relación. |
+| **Contrato: textos marcados como opcionales** | El contrato no refleja la obligatoriedad que imponen los validadores. |
+| **Formato del 400** | El contrato declara `string[]`, pero en las rutas OData llega como `{ value: string[] }`. |
+
+## Reglas de negocio sin definir
+
+- **Duplicados**: no se impide repetir nombres (marcas, países), documentos de personas, patentes ni números de chasis.
+- **Formatos**: no se validan la patente, el número de teléfono, el documento, el código postal (CPA) ni el código ISO de la moneda.
+- **Teléfono como entero**: no admite prefijos internacionales, ceros iniciales ni números de más de 10 dígitos.
+- **Textos con solo espacios**: hoy pasan la validación de "obligatorio".
+- **Periodicidad de mantenimiento**:
+  - Cómo se combinan km, días, meses y años.
+  - Si alguno puede faltar (hoy los cuatro son obligatorios y mayores a cero).
+  - Qué significa `EsDefault` respecto del modelo.
+- **Servicio reparador**: si su kilometraje debe actualizar o ser coherente con el del vehículo.
+- **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
+- **Tipo de cambio**: si las monedas de origen y destino pueden ser iguales (la validación existe pero está desactivada) y el sentido del coeficiente.
+- **EquipamientosAirbags / UbicacionesPieza**: si estos catálogos calculados se pueden modificar o borrar.
+- **Geografía de Uruguay**: no tiene partidos ni localidades cargados.
+
+## Seguridad y operación
+
+- **Cadena de conexión con credenciales en `appsettings.json`** (versionado). Conviene moverla a user-secrets o a variables de entorno, como la clave JWT.
+- **Sin refresh token**: al vencer el token (8 h) hay que volver a iniciar sesión.
+- **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
+- **Tabla de log**: no la crean las migraciones (hay un script aparte), y las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
+- **Snapshot de migraciones**: se generó con EF Core 5. Una migración autogenerada va a arrastrar diferencias de anotación.
+- **Ambiente productivo**: sin definir hosting, CORS ni certificados.
+
+## Sin probar
+
+- **Escrituras de punta a punta contra la base real** (altas, ediciones, bajas, `$ref`, altas desde el padre, con las cuentas de los dos roles). Están cubiertas por tests automáticos con base en memoria, pero no se probaron desde el front contra MariaDB.
