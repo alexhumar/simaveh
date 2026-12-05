@@ -4,6 +4,10 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-05 — Página de inicio en desarrollo
+
+- **Al iniciar en desarrollo se abre Swagger UI (`/swagger`) en lugar de `/simaveh`** (pedido del usuario). Desde la etapa 1 de roles, `/simaveh` exige sesión y el navegador recibía un 401. Swagger UI es anónimo y permite hacer el login y probar la API. Es solo configuración de arranque (`launchSettings.json`, `.vscode/launch.json`); la API no cambia.
+
 ## 2026-12-04 — Etapa 2 de roles (API 0.10.0)
 
 - **Cada Usuario ve y gestiona solo lo suyo.** El filtrado se resuelve en la API, con filtros globales por cuenta en EF Core, en lugar de chequeos en cada endpoint. Un solo mecanismo cubre listas, `$expand`, navegaciones, búsquedas por clave y `$ref`.

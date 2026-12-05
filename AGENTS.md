@@ -21,7 +21,7 @@ SiMaVeh es una API REST OData en ASP.NET Core (.NET 8) para la administración y
 
 ```bash
 dotnet build SiMaVeh.sln
-dotnet run --project SiMaVeh.Api            # https://localhost:5001/simaveh, http://localhost:5000/simaveh (contrato: /openapi.json, Swagger UI: /swagger; login: POST /auth/login, admin/admin)
+dotnet run --project SiMaVeh.Api            # abre Swagger UI: https://localhost:5001/swagger (OData: /simaveh, requiere sesión; contrato: /openapi.json; login: POST /auth/login, admin/admin)
 dotnet tool restore                         # herramientas locales (dotnet-ef)
 dotnet test SiMaVeh.sln                                                    # todos los tests
 dotnet test SiMaVeh.Domain.Test --filter "FullyQualifiedName~IgualdadTests"  # una clase de tests

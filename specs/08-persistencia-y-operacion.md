@@ -58,4 +58,6 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | Desarrollo (IIS Express) | `https://localhost:44340` |
 | Desarrollo (Kestrel) | `https://localhost:5001`, `http://localhost:5000` |
 
+Al iniciar en desarrollo, el navegador abre **Swagger UI** (`/swagger`). Es anónimo, y desde ahí se hace el login (`POST /auth/login`) y se prueban las operaciones. La raíz de OData (`/simaveh`) exige sesión.
+
 **Sin definir**: el ambiente productivo (hosting, CORS para un front en otro dominio, certificados).
