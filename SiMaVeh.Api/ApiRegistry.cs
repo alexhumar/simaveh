@@ -13,6 +13,7 @@ namespace SiMaVeh.Api
             For<IGeneradorContratoOpenApi>().Use<GeneradorContratoOpenApi>().Singleton();
             For<IDescriptorSeguridadContrato>().Use<DescriptorSeguridadContrato>().Singleton();
             For<IDescriptorContratoAutenticacion>().Use<DescriptorContratoAutenticacion>().Singleton();
+            For<IDescriptorContratoProximosMantenimientos>().Use<DescriptorContratoProximosMantenimientos>().Singleton();
 
             Scan(s =>
             {

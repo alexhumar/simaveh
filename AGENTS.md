@@ -183,6 +183,15 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
     - `ContratoSeguridadTests`.
     - En DataAccess, `FiltrosPropiedadTests`.
 
+### Próximos mantenimientos
+- `GET /mantenimientos-proximos[?vehiculoId=]` (`ProximosMantenimientosController`, fuera del prefijo OData) calcula en cada pedido qué repuestos de cada vehículo están vencidos, próximos o al día. Reglas en [specs/02-dominio/mantenimiento.md](specs/02-dominio/mantenimiento.md#próximos-mantenimientos).
+- Capas:
+  - **Domain**: `BusinessLogic/Mantenimientos/CalculadoraProximosMantenimientos` (`ICalculadoraProximosMantenimientos`), cálculo puro sobre un `Vehiculo` ya cargado, sin EF. Sus tests son `SiMaVeh.Domain.Test/BusinessLogic/CalculadoraProximosMantenimientosTests`.
+  - **DataAccess**: `Consultas/ConsultaVehiculosParaAvisos` carga los vehículos con `Include` explícitos y `AsSplitQuery` (modelo → repuestos recomendados, servicios → mantenimientos → recambio, kits → repuestos, periodicidades y targets). Los filtros de propiedad aplican como en el resto.
+  - **Api**: `Avisos/ServicioProximosMantenimientos` arma los `ProximoMantenimientoDto` (estado como texto, fechas como `DateOnly`) y los ordena; la fecha de hoy sale de `TimeProvider` (hora local). Las opciones `AvisosMantenimiento` (`OpcionesAvisosMantenimiento`, validadas al iniciar) se registran en `Extensions/ServiceCollectionAvisosExtension.AgregarAvisos`, que comparten `Program` y `HostDePrueba`.
+  - **Contrato**: `Contrato/DescriptorContratoProximosMantenimientos` describe la ruta a mano, como `/auth`. `ContratoSeguridadTests` verifica que coincida con el controller.
+- Si se agrega un dato al DTO, actualizar el descriptor del contrato, la spec ([specs/04-api-odata.md](specs/04-api-odata.md#próximos-mantenimientos)) y avisar que el front tiene que regenerar el cliente.
+
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.
 2. DataAccess: `DbSet` en `SiMaVehContext`, los cambios necesarios en configuradores o entidades intermedias, el seeder si corresponde (se registra solo), y luego una migración (con `SincronizarSecuenciaId` si tiene seed e Id autogenerado).

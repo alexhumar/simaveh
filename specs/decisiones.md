@@ -4,6 +4,19 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-07 — Próximos mantenimientos (API 0.12.0)
+
+Una de las funciones centrales del sistema: avisar qué repuestos de cada vehículo están vencidos o por vencer, según el kilometraje, los reemplazos hechos y la periodicidad de cada repuesto. Las reglas las eligió el usuario entre alternativas.
+
+- **Periodicidad: kilómetros o tiempo, lo que ocurra primero.** Los cuatro plazos pasan a ser opcionales, con al menos uno, y el plazo de tiempo es la suma de años, meses y días. Antes los cuatro eran obligatorios y mayores a cero, así que no se podía cargar "10.000 km o 6 meses". Descartados: mantener los cuatro obligatorios (carga incómoda) y avisar solo por kilómetros.
+- **Periodicidad aplicable**: la del modelo del vehículo y, si no hay, la `EsDefault`.
+- **Qué repuestos se controlan**: los recomendados para el modelo, más los que ya se le reemplazaron al vehículo (un kit cuenta como cada uno de sus repuestos). Descartados: solo los ya reemplazados (no avisaría del primer cambio) y todos los que tengan periodicidad (avisaría de piezas que no corresponden al vehículo).
+- **Sin reemplazo previo, se cuenta desde 0 km y la fabricación** (1 de enero del año de fabricación), marcado como "sin historial". Descartado: no calcular nada para esos repuestos.
+- **Kilometraje actual: el mayor entre el del vehículo y el de sus servicios**, para que un servicio cargado con más kilómetros no deje el aviso desactualizado. No se resolvió si el servicio debe actualizar el vehículo (sigue en [pendientes](pendientes.md)).
+- **"Próximo" a 1.000 km o 30 días**, configurable. Descartados: un porcentaje del intervalo y solo ordenar sin umbral.
+- **Se calcula en cada consulta**, sin guardar avisos ni procesos en segundo plano. Se muestra en el panel de inicio del front. Emails y notificaciones quedan fuera de alcance.
+- **Endpoint fuera de OData** (`GET /mantenimientos-proximos`), como `/auth`: el resultado no es una entidad del modelo, y el generador del contrato solo describe rutas OData de entidades. Respeta los mismos filtros de propiedad que el resto.
+
 ## 2026-12-05 — Revisión final de la API (API 0.11.0)
 
 En la revisión general aparecieron tres defectos, que se corrigen, y cuatro mejoras, que el usuario eligió incluir.

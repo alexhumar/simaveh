@@ -8,6 +8,7 @@
 | `/simaveh/$metadata` | Contrato OData (CSDL) | Requerida |
 | `/simaveh` | Documento de servicio: lista de entity sets y raíz del servicio (`@odata.context`) | Requerida |
 | `/auth/...` | Sesión y cuentas ([05](05-seguridad.md), [07](07-cuentas.md)) | Según el endpoint |
+| `GET /mantenimientos-proximos` | Próximos mantenimientos de los vehículos ([abajo](#próximos-mantenimientos)) | Requerida |
 | `GET /version` | `{ aplicacion, version, build }` | No |
 | `GET /openapi.json`, `GET /openapi.yaml` | Contrato OpenAPI 3.0 | No |
 | `/swagger` | Swagger UI para explorar y probar el contrato | No |
@@ -86,6 +87,27 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
 
 **Discrepancia conocida**: el contrato declara el 400 como `string[]`, pero en las rutas OData llega envuelto en `{ "value": [...] }`. Los clientes tienen que aceptar las dos formas.
 
+## Próximos mantenimientos
+
+`GET /mantenimientos-proximos[?vehiculoId=<Id>]` devuelve un arreglo JSON con el próximo mantenimiento de cada repuesto controlado de cada vehículo. Las reglas del cálculo están en [02 - Mantenimiento](02-dominio/mantenimiento.md#próximos-mantenimientos). No es OData: no admite `$filter`, `$top` ni paginación.
+
+- **Qué vehículos**: los que ve la cuenta, igual que en `Automoviles` ([06](06-roles-y-propiedad.md#propiedad-qué-datos-ve-cada-cuenta)). Un Usuario, los suyos; el Administrador, todos. Una cuenta de rol Usuario sin persona vinculada recibe una lista vacía.
+- **`vehiculoId`** (opcional): solo los de ese vehículo. Si no existe o es ajeno, 404.
+- **Orden**: primero los vencidos, después los próximos y al final los que están al día. Dentro de cada estado, por días restantes y después por kilómetros restantes (lo que no tiene ese plazo va al final).
+- **Cada elemento**:
+
+| Campo | Contenido |
+| --- | --- |
+| `vehiculoId`, `vehiculo` | Id y patente del vehículo |
+| `repuestoId`, `repuesto` | Id y código identificador del repuesto |
+| `targetMantenimiento` | Nombre de lo que se mantiene (pieza, aceite o fluido), o `null` |
+| `estado` | `Vencido`, `Proximo` o `AlDia` |
+| `kilometrajeActual` | Mayor kilometraje conocido del vehículo |
+| `sinHistorial` | `true` si nunca se reemplazó (se cuenta desde 0 km y la fabricación) |
+| `kilometrajeUltimoReemplazo`, `fechaUltimoReemplazo` | Del último reemplazo, o `null` |
+| `kilometrajeVencimiento`, `fechaVencimiento` | `null` si la periodicidad no tiene ese plazo. La fecha va sin hora (`2027-01-15`) |
+| `kilometrosRestantes`, `diasRestantes` | Negativos si ya venció; `null` si la periodicidad no tiene ese plazo |
+
 ## Contrato OpenAPI
 
 - `GET /openapi.json` (o `.yaml`) publica un contrato OpenAPI 3.0 con **todas** las operaciones que la API atiende. Se genera en tiempo de ejecución a partir de las rutas realmente registradas: no hay un archivo a mano que se pueda desactualizar.
@@ -97,7 +119,7 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
 
   El front deriva de ahí qué botones y pantallas muestra a cada rol. Así, los permisos se definen **en un solo lugar**: la API.
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
-- Las rutas de `/auth` están descritas a mano en el generador (no son OData).
+- Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:
   - La forma duplicada con la clave como segmento (`/Provincias/{key}`).
   - Los `DeleteRef` sin implementar.
