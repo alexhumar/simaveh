@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "find-skills": {
+      "commit": "fc1cc73bceaeba2ffa1d1d8f8a0096663f504c6b",
+      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

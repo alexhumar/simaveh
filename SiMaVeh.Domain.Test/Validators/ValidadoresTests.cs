@@ -111,7 +111,14 @@ namespace SiMaVeh.Domain.Test.Validators
                 I<PeriodicidadMantenimiento>("Anios 0", "Anios", e => e.Anios = 0),
                 I<PeriodicidadMantenimiento>("Dias 0", "Dias", e => e.Dias = 0),
                 I<PeriodicidadMantenimiento>("Kilometros 0", "Kilometros", e => e.Kilometros = 0),
-                I<PeriodicidadMantenimiento>("Meses 0", "Meses", e => e.Meses = 0)),
+                I<PeriodicidadMantenimiento>("Meses 0", "Meses", e => e.Meses = 0),
+                I<PeriodicidadMantenimiento>("Sin ningun plazo", ValidadorPeriodicidadMantenimiento.PropiedadPlazos, e =>
+                {
+                    e.Kilometros = null;
+                    e.Dias = null;
+                    e.Meses = null;
+                    e.Anios = null;
+                })),
             ["Pieza"] = C(new ValidadorPieza(), () => Crear.Pieza(), TargetMantenimiento<Pieza>()),
             ["PresionNeumatico"] = C(new ValidadorPresionNeumatico(), () => Crear.PresionNeumatico(),
                 I<PresionNeumatico>("RuedasDelanteras 0", "RuedasDelanteras", e => e.RuedasDelanteras = 0),
@@ -202,6 +209,19 @@ namespace SiMaVeh.Domain.Test.Validators
             automovil.Usuario = null;
 
             Assert.True(new ValidadorAutomovil().Validate(automovil).IsValid);
+        }
+
+        [Theory]
+        [InlineData(10000L, null, null, null)]
+        [InlineData(null, null, 6, null)]
+        [InlineData(null, 15, null, null)]
+        [InlineData(10000L, null, null, 1)]
+        public void Validar_PeriodicidadMantenimiento_ConAlgunPlazo_EsValida(long? kilometros, int? dias, int? meses, int? anios)
+        {
+            //Km o tiempo, lo que ocurra primero: alcanza con uno de los plazos.
+            var periodicidad = new PeriodicidadMantenimiento { Kilometros = kilometros, Dias = dias, Meses = meses, Anios = anios };
+
+            Assert.True(new ValidadorPeriodicidadMantenimiento().Validate(periodicidad).IsValid);
         }
 
         [Fact]

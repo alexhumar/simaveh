@@ -10,24 +10,24 @@ namespace SiMaVeh.Domain.Models
         IEntityChanger<Repuesto, long, PeriodicidadMantenimiento, long>
     {
         /// <summary>
-        /// Kilometros
+        /// Kilometros entre reemplazos. Opcional: sin valor, el vencimiento es solo por tiempo.
         /// </summary>
-        public virtual long Kilometros { get; set; }
+        public virtual long? Kilometros { get; set; }
 
         /// <summary>
-        /// Dias
+        /// Dias del plazo de tiempo (se suman a Meses y Anios). Opcional.
         /// </summary>
-        public virtual int Dias { get; set; }
+        public virtual int? Dias { get; set; }
 
         /// <summary>
-        /// Meses
+        /// Meses del plazo de tiempo (se suman a Dias y Anios). Opcional.
         /// </summary>
-        public virtual int Meses { get; set; }
+        public virtual int? Meses { get; set; }
 
         /// <summary>
-        /// Anios
+        /// Anios del plazo de tiempo (se suman a Dias y Meses). Opcional.
         /// </summary>
-        public virtual int Anios { get; set; }
+        public virtual int? Anios { get; set; }
 
         /// <summary>
         /// Modelo Vehiculo

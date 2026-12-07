@@ -78,6 +78,10 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 | Skill | Cuándo |
 | --- | --- |
 | `diseno-clases-csharp` | Al crear, modificar o revisar clases, servicios, helpers, validaciones, opciones o controllers C#: inyectables vs `static`, options pattern, un tipo por archivo, constantes, tests. |
+| `find-skills` (terceros) | Para buscar e instalar skills nuevos. |
+| `grill-me` (terceros) | Solo a pedido del usuario: entrevista para afinar un plan o un diseño. |
+
+**Skills de terceros**: se instalan con `npx skills` y quedan registrados (origen y commit) en `skills-lock.json`. El instalador crea `.claude/skills/<nombre>` como junction con ruta absoluta hacia `.agents/skills/<nombre>`. Git no las reconoce como enlaces (`core.symlinks=false`) y las trata como carpetas, así que se commitearía todo el contenido duplicado; además, la ruta absoluta se rompe en otro clon. **Después de instalar o actualizar**, reemplazar la junction por el puntero: borrarla con `cmd /c rmdir .claude\skills\<nombre>` (sin `/s`, para no tocar `.agents`) y crear `.claude/skills/<nombre>/SKILL.md` con el mismo frontmatter que el de `.agents` y el texto de puntero. Ver `grill-me` como ejemplo. Los skills de terceros no se editan a mano.
 
 ### Domain (`SiMaVeh.Domain`)
 - Todas las entidades derivan de `DomainMember<TId>` (mayormente `long`; `Moneda`, `UbicacionPieza` y `EquipamientoAirbags` usan claves `string`). Todas las propiedades son `virtual` porque están habilitados los proxies de lazy loading de EF.
@@ -92,6 +96,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - Las entidades intermedias de las relaciones many-to-many están en `Model/Relations` (por ejemplo `MarcaCategoriaMarca`).
 - `DataSeed/Seeders/<X>Seeder` hereda de `SeederBase<TEntidad>` e implementa `GetSeeds()`, que convierte los fixtures de Domain en objetos anónimos. La base los aplica con `HasData`, y `DataSeeder` ejecuta todos los seeders descubiertos. Para agregar una entidad con seed: agregar el fixture en Domain, crear el seeder y generar una migración.
 - `IRepository<TBe, TBeId>` / `Repository<TBe, TBeId>` es un repositorio genérico de EF con un contrato mínimo (sin tipos de EF expuestos). Se inyecta por constructor.
+- **Reglas al guardar**: `SiMaVehContext` sobrescribe `SaveChanges` / `SaveChangesAsync` y antes llama a `ISincronizadorKilometraje` (`Model/SincronizadorKilometraje`). Este lleva el kilometraje de cada `ServicioReparador` agregado o modificado a su vehículo, con `Vehiculo.RegistrarKilometraje` (solo sube). Como todas las escrituras (repositorio, altas desde el padre, PATCH, `$ref`) terminan ahí, la regla no se repite en los controllers. Sus tests están en `SincronizadorKilometrajeTests` (DataAccess) y `KilometrajeServicioTests` (Api).
 - `RelatedEntityAdder/Changer/Remover` dan soporte a las operaciones `$ref` de OData y delegan en `OperadorEntidadesRelacionadas`, que implementa una sola vez el algoritmo: buscar el destino, buscar la entidad relacionada, aplicar la acción y guardar. Cuando una entidad tiene más de una navegación al mismo tipo, se usa el overload de `TryChangeRelatedEntityAsync` que recibe la acción de cambio. Por ejemplo, TipoCambio usa `(tc, m) => tc.CambiarMonedaOrigen(m)`.
 
 ### Api (`SiMaVeh.Api`)
@@ -182,6 +187,15 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
     - `ErroresTests`: middleware de excepciones.
     - `ContratoSeguridadTests`.
     - En DataAccess, `FiltrosPropiedadTests`.
+
+### Próximos mantenimientos
+- `GET /mantenimientos-proximos[?vehiculoId=]` (`ProximosMantenimientosController`, fuera del prefijo OData) calcula en cada pedido qué repuestos de cada vehículo están vencidos, próximos o al día. Reglas en [specs/02-dominio/mantenimiento.md](specs/02-dominio/mantenimiento.md#próximos-mantenimientos).
+- Capas:
+  - **Domain**: `BusinessLogic/Mantenimientos/CalculadoraProximosMantenimientos` (`ICalculadoraProximosMantenimientos`), cálculo puro sobre un `Vehiculo` ya cargado, sin EF. Sus tests son `SiMaVeh.Domain.Test/BusinessLogic/CalculadoraProximosMantenimientosTests`.
+  - **DataAccess**: `Consultas/ConsultaVehiculosParaAvisos` carga los vehículos con `Include` explícitos y `AsSplitQuery` (modelo → repuestos recomendados, servicios → mantenimientos → recambio, kits → repuestos, periodicidades y targets). Los filtros de propiedad aplican como en el resto.
+  - **Api**: `Avisos/ServicioProximosMantenimientos` arma los `ProximoMantenimientoDto` (estado como texto, fechas como `DateOnly`) y los ordena; la fecha de hoy sale de `TimeProvider` (hora local). Las opciones `AvisosMantenimiento` (`OpcionesAvisosMantenimiento`, validadas al iniciar) se registran en `Extensions/ServiceCollectionAvisosExtension.AgregarAvisos`, que comparten `Program` y `HostDePrueba`.
+  - **Contrato**: `Contrato/DescriptorContratoProximosMantenimientos` describe la ruta a mano, como `/auth`. `ContratoSeguridadTests` verifica que coincida con el controller.
+- Si se agrega un dato al DTO, actualizar el descriptor del contrato, la spec ([specs/04-api-odata.md](specs/04-api-odata.md#próximos-mantenimientos)) y avisar que el front tiene que regenerar el cliente.
 
 ### Agregar una entidad nueva (checklist de punta a punta)
 1. Domain: modelo que derive de `DomainMember<TId>`, más los métodos de relación, el validador (se registra solo), una constante en `EntitySet` y una entrada en `EntityTypeGetter`.

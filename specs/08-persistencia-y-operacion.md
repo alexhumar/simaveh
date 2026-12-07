@@ -46,6 +46,7 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |
 | `AdministradorInicial:Usuario` / `:Password` | Por defecto `admin` / `admin` | Opcional |
 | `LimiteLogin:Intentos` / `:VentanaSegundos` | Intentos de login por IP en cada ventana. Por defecto 10 por cada 60 segundos ([05](05-seguridad.md#login)) | Opcional |
+| `AvisosMantenimiento:KilometrosAnticipacion` / `:DiasAnticipacion` | Cuándo un mantenimiento pasa a estar "Próximo": faltan a lo sumo estos kilómetros o estos días. Por defecto 1000 y 30; no pueden ser negativos (si lo son, la API no arranca) ([02](02-dominio/mantenimiento.md#próximos-mantenimientos)) | Opcional |
 
 ## Logs
 

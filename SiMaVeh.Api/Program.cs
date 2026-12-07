@@ -48,6 +48,7 @@ try
             .MigrationsHistoryTable(SiMaVehIdentidadContext.TablaHistorialMigraciones)));
 
     builder.Services.AgregarSeguridad(builder.Configuration);
+    builder.Services.AgregarAvisos(builder.Configuration);
     builder.Services.AgregarApi(new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel());
 
     //Migraciones (dominio e Identity) y administrador inicial, antes de atender pedidos.

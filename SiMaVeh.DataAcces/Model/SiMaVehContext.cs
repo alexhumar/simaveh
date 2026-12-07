@@ -3,6 +3,8 @@ using SiMaVeh.DataAccess.DataSeed;
 using SiMaVeh.DataAccess.Model.ConfiguradoresContext.Interfaces;
 using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SiMaVeh.DataAccess.Model
 {
@@ -10,7 +12,8 @@ namespace SiMaVeh.DataAccess.Model
         IDataSeeder dataSeeder,
         IConfiguradorSiMaVehContext configuradorSiMaVehContext,
         IConfiguradorFiltrosPropiedad configuradorFiltrosPropiedad,
-        IAlcanceDatos alcanceDatos) : DbContext(options)
+        IAlcanceDatos alcanceDatos,
+        ISincronizadorKilometraje sincronizadorKilometraje) : DbContext(options)
     {
         /// <summary>
         /// Valor de <see cref="AlcanceUsuarioId"/> cuando no hay Usuario vinculado: no coincide con ningun Id.
@@ -21,6 +24,7 @@ namespace SiMaVeh.DataAccess.Model
         private readonly IConfiguradorFiltrosPropiedad configuradorFiltrosPropiedad = configuradorFiltrosPropiedad;
         private readonly IDataSeeder dataSeeder = dataSeeder;
         private readonly IAlcanceDatos alcanceDatos = alcanceDatos;
+        private readonly ISincronizadorKilometraje sincronizadorKilometraje = sincronizadorKilometraje;
 
         /// <summary>
         /// Ve todo (administrador o proceso interno). Lo leen los filtros globales de propiedad en cada consulta.
@@ -37,6 +41,26 @@ namespace SiMaVeh.DataAccess.Model
             configuradorSiMaVehContext.Configurar(builder);
             configuradorFiltrosPropiedad.Configurar(builder, this);
             dataSeeder.SeedData(builder);
+        }
+
+        /// <summary>
+        /// Guarda los cambios. Antes, los servicios reparadores nuevos o modificados llevan su kilometraje al vehiculo
+        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion.
+        /// </summary>
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            sincronizadorKilometraje.Sincronizar(ChangeTracker);
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        /// <summary>
+        /// Guarda los cambios. Antes, los servicios reparadores nuevos o modificados llevan su kilometraje al vehiculo
+        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion.
+        /// </summary>
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            sincronizadorKilometraje.Sincronizar(ChangeTracker);
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         /// <summary>
