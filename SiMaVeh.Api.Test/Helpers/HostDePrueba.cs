@@ -85,6 +85,7 @@ namespace SiMaVeh.Api.Test.Helpers
                             .UseInMemoryDatabase($"identidad-{sufijo}")
                             .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
                         services.AgregarSeguridad(contexto.Configuration);
+                        services.AgregarAvisos(contexto.Configuration);
                         //Fuera de la API, los controllers no se descubren solos: se registran sus ensamblados como application parts.
                         //El MetadataController de OData vive en su propio ensamblado y hay que registrarlo para que $metadata responda.
                         services.AgregarApi(edmModel)

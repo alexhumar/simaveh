@@ -25,7 +25,9 @@ Reglas de negocio:
 - Un servicio con fecha de fin anterior a la de inicio se rechaza (400).
 - Propiedad: el servicio pertenece al dueño de su vehículo. Una cuenta de rol Usuario lo crea **desde su automóvil** (`POST /Automoviles(k)/ServiciosReparadores`), así nace vinculado. Ver [06 - Roles y propiedad](../06-roles-y-propiedad.md).
 - Validaciones desactivadas: `EntidadReparadora`, `MonedaMontoManoObra` y `Vehiculo` obligatorios.
-- **Sin definir**: si el kilometraje del servicio debe actualizar el kilometraje del vehículo o ser coherente con él. Hoy son independientes.
+- **El servicio actualiza el kilometraje del vehículo, solo para arriba.** Al guardar un servicio (alta suelta o desde el automóvil, edición o cambio de vehículo por `$ref`), si su `KilometrajeVehiculo` es mayor que el `Kilometraje` del vehículo, el vehículo pasa a tener ese valor. Si es menor (por ejemplo, se carga un servicio viejo), el vehículo no cambia: el odómetro nunca baja. El vehículo se guarda en la misma operación que el servicio.
+- No se valida la coherencia entre servicios: se acepta un servicio con fecha posterior a otro y menos kilómetros.
+- Borrar un servicio no cambia el kilometraje del vehículo.
 
 ## Mantenimiento
 
@@ -53,23 +55,49 @@ Cada cuánto hay que mantener un repuesto. **Entity set**: `PeriodicidadesManten
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
-| Kilometros | entero | `> 0` |
-| Dias | entero | `> 0` |
-| Meses | entero | `> 0` |
-| Anios | entero | `> 0` |
-| EsDefault | booleano | Periodicidad por defecto, independiente del modelo de vehículo |
+| Kilometros | entero, opcional | Si se carga, `> 0` |
+| Dias | entero, opcional | Si se carga, `> 0` |
+| Meses | entero, opcional | Si se carga, `> 0` |
+| Anios | entero, opcional | Si se carga, `> 0` |
+| EsDefault | booleano | Periodicidad por defecto: se usa cuando el repuesto no tiene una para el modelo del vehículo |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
 | Repuesto | N:1 | Repuestos | Asignar |
 | ModeloVehiculo | N:1 | ModelosVehiculo | Asignar |
 
-- Hoy los cuatro plazos son obligatorios y mayores a cero.
-- **Sin definir**:
-  - Cómo se combinan los plazos ("lo que ocurra primero" es lo habitual).
-  - Si alguno debería poder quedar vacío.
-  - Si una periodicidad `EsDefault` debe quedar sin modelo.
+- **Vence por kilómetros o por tiempo, lo que ocurra primero.** Los cuatro plazos son opcionales, pero tiene que haber al menos uno: kilómetros, o un plazo de tiempo (días, meses o años). Si falta, el alta o la edición responde 400 ("La periodicidad tiene que indicar kilometros o un plazo de tiempo...").
+- El plazo de tiempo es la **suma** de años, meses y días, aplicada a la fecha desde la que se cuenta. Por ejemplo, 1 año y 6 meses desde el 15/01/2026 vence el 15/07/2027.
+- **Cuál se aplica**: la periodicidad del repuesto para el modelo del vehículo; si no hay, la marcada `EsDefault`. Si hay varias del mismo tipo, la de menor Id.
+- **Sin definir**: si una periodicidad `EsDefault` debe quedar sin modelo. Hoy el modelo se ignora en las default.
 - Validaciones desactivadas: `ModeloVehiculo` y target obligatorios.
+
+## Próximos mantenimientos
+
+Aviso de qué repuestos de cada vehículo están vencidos o por vencer. Se calcula **en el momento de cada consulta** (`GET /mantenimientos-proximos`, ver [04 - API](../04-api-odata.md#próximos-mantenimientos)): no se guarda ni hay procesos en segundo plano. Lo muestra el panel de inicio del front.
+
+**Qué repuestos se controlan** en cada vehículo:
+
+- Los **recomendados** para su modelo (`ModeloVehiculo.RepuestosRecomendados`).
+- Los que **ya se le reemplazaron** alguna vez: mantenimientos con acción `Reemplazo` en sus servicios. Un **kit** reemplazado cuenta como reemplazo de cada uno de sus repuestos.
+- Un repuesto sin periodicidad aplicable (ver arriba) no se informa.
+
+**Desde cuándo se cuenta**:
+
+- Desde el **último reemplazo**: el servicio con la fecha de fin más reciente. Se usan su `FechaFin` y su `KilometrajeVehiculo`.
+- Si **nunca se reemplazó**: desde 0 km y desde el 1 de enero del año de fabricación del vehículo. Se marca como *sin historial*.
+
+**Kilometraje actual**: el mayor entre el `Kilometraje` del vehículo y el `KilometrajeVehiculo` de sus servicios. En general coinciden, porque cada servicio sube el del vehículo ([arriba](#servicioreparador)); difieren si el kilometraje del vehículo se corrigió a mano por debajo del de algún servicio.
+
+**Estado** de cada repuesto:
+
+| Estado | Cuándo |
+| --- | --- |
+| Vencido | Se alcanzó el kilometraje de vencimiento o la fecha de vencimiento (el mismo día ya está vencido) |
+| Próximo | No está vencido, pero faltan a lo sumo **1.000 km** o **30 días** |
+| Al día | Falta más que eso |
+
+Los umbrales de "Próximo" se configuran ([08](../08-persistencia-y-operacion.md#configuración)). La fecha de hoy es la local del servidor, igual que las fechas de los servicios.
 
 ## TargetMantenimiento
 

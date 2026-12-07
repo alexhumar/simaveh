@@ -50935,19 +50935,19 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int>("Anios")
+                    b.Property<int?>("Anios")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Dias")
+                    b.Property<int?>("Dias")
                         .HasColumnType("integer");
 
                     b.Property<bool>("EsDefault")
                         .HasColumnType("boolean");
 
-                    b.Property<long>("Kilometros")
+                    b.Property<long?>("Kilometros")
                         .HasColumnType("bigint");
 
-                    b.Property<int>("Meses")
+                    b.Property<int?>("Meses")
                         .HasColumnType("integer");
 
                     b.Property<long?>("ModeloVehiculoId")
