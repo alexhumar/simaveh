@@ -3,7 +3,6 @@ using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
 using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.DataAccess.Repository;
-using SiMaVeh.Domain.Constants;
 using SiMaVeh.Domain.Models;
 using System;
 using System.Linq;
@@ -45,12 +44,10 @@ namespace SiMaVeh.Api.Seguridad
                 return true;
             }
 
-            return enlace != null
-                && uriParser.GetEntitySetFromRelatedEntityUri(enlace) == EntitySet.Usuario
-                && uriParser.GetKeyFromRelatedEntityUri<long>(enlace) == alcance.UsuarioId;
+            return uriParser.TryParsearEnlace<Usuario, long>(enlace, out var usuarioId) && usuarioId == alcance.UsuarioId;
         }
 
         /// <inheritdoc/>
-        public long ClaveDelEnlace(Uri enlace) => uriParser.GetKeyFromRelatedEntityUri<long>(enlace);
+        public bool TryClaveDelEnlace<TBe>(Uri enlace, out long clave) => uriParser.TryParsearEnlace<TBe, long>(enlace, out clave);
     }
 }

@@ -26,8 +26,9 @@ namespace SiMaVeh.Api.Seguridad.Interfaces
         bool PuedeReferenciarPersona(Uri enlace);
 
         /// <summary>
-        /// Clave numerica de la entidad a la que apunta un enlace de $ref.
+        /// Clave numerica de la entidad de tipo <typeparamref name="TBe"/> a la que apunta un enlace de $ref.
         /// </summary>
-        long ClaveDelEnlace(Uri enlace);
+        /// <returns>Si el enlace es valido (bien formado, con clave y de ese tipo).</returns>
+        bool TryClaveDelEnlace<TBe>(Uri enlace, out long clave);
     }
 }

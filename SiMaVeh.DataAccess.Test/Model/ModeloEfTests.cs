@@ -24,9 +24,9 @@ using System.Linq;
 namespace SiMaVeh.DataAccess.Test.Model
 {
     /// <summary>
-    /// Modelo de EF tal como lo ve el proveedor real (MySQL): tablas, claves, relaciones y datos de seed.
+    /// Modelo de EF tal como lo ve el proveedor real (PostgreSQL): tablas, claves, relaciones y datos de seed.
     /// </summary>
-    public class ModeloEfTests(ModeloMySql modelo) : IClassFixture<ModeloMySql>
+    public class ModeloEfTests(ModeloPostgreSql modelo) : IClassFixture<ModeloPostgreSql>
     {
         private readonly IModel model = modelo.Model;
 
@@ -70,6 +70,15 @@ namespace SiMaVeh.DataAccess.Test.Model
         public void EntidadesConIdCalculado_NoGeneranElIdEnLaBase(Type tipo)
         {
             Assert.Equal(ValueGenerated.Never, Entidad(tipo).FindPrimaryKey().Properties.Single().ValueGenerated);
+        }
+
+        [Theory]
+        [InlineData(typeof(M.ServicioReparador), nameof(M.ServicioReparador.FechaInicio))]
+        [InlineData(typeof(M.ServicioReparador), nameof(M.ServicioReparador.FechaFin))]
+        [InlineData(typeof(M.TipoCambio), nameof(M.TipoCambio.Fecha))]
+        public void Fechas_SeGuardanSinZonaHoraria(Type tipo, string propiedad)
+        {
+            Assert.Equal("timestamp without time zone", Entidad(tipo).FindProperty(propiedad).GetColumnType());
         }
 
         [Theory]

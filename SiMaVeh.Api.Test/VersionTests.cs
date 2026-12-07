@@ -62,7 +62,7 @@ namespace SiMaVeh.Api.Test
         }
 
         /// <summary>
-        /// Host en memoria con la misma configuracion de MVC/OData que Startup (sin base de datos),
+        /// Host en memoria con la misma configuracion de MVC/OData que Program (sin base de datos),
         /// para verificar que /version convive con las rutas OData.
         /// </summary>
         private static Task<IHost> CrearHostAsync() => HostDePrueba.CrearAsync();

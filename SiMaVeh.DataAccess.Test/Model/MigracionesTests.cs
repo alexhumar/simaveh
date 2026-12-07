@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using SiMaVeh.DataAccess.Model;
+using SiMaVeh.DataAccess.Model.Identidad;
 using SiMaVeh.DataAccess.Test.Helpers;
 using SiMaVeh.Domain.Models;
 using System.Linq;
@@ -9,48 +11,54 @@ using System.Linq;
 namespace SiMaVeh.DataAccess.Test.Model
 {
     /// <summary>
-    /// Migracion manual que corrige los datos de seed (codigo de moneda VES y descripcion del DNI).
-    /// El script se genera con el proveedor MySQL sin conectarse a ninguna base.
+    /// Migraciones de los dos contextos (dominio e Identity), generadas con el proveedor PostgreSQL sin conectarse a ninguna base.
     /// </summary>
-    public class MigracionesTests(ModeloMySql modelo) : IClassFixture<ModeloMySql>
+    public class MigracionesTests(ModeloPostgreSql modelo) : IClassFixture<ModeloPostgreSql>
     {
-        private const string MigracionAnterior = "20201116200021_InitialDataSeed";
-        private const string MigracionCorreccion = "20261121120000_CorreccionDatosSeedMonedaYTipoDocumento";
         private const string CodigoInvalido = "VES7​";
 
         private readonly SiMaVehContext contexto = modelo.Get<SiMaVehContext>();
 
-        [Fact]
-        public void MigracionDeCorreccion_EsLaUltimaRegistrada()
+        /// <summary>
+        /// Tablas con datos de seed cuyo Id genera la base (la tabla raiz, en las jerarquias TPT).
+        /// </summary>
+        public static TheoryData<string> TablasConSeedEIdAutogenerado()
         {
-            Assert.Equal(MigracionCorreccion, contexto.Database.GetMigrations().Last());
+            using var modeloPostgreSql = new ModeloPostgreSql();
+            var tablas = modeloPostgreSql.Model.GetEntityTypes()
+                .Where(e => e.GetSeedData().Any())
+                .Where(e => e.FindPrimaryKey()?.Properties is [{ ValueGenerated: ValueGenerated.OnAdd, ClrType: var tipo }]
+                            && (tipo == typeof(long) || tipo == typeof(int)))
+                .Select(e => e.GetRootType().GetTableName())
+                .Distinct()
+                .Order();
+            return [.. tablas];
         }
 
         [Fact]
-        public void Up_InsertaVESRedirigeLasReferenciasYBorraElCodigoInvalido()
+        public void ModeloDelDominio_NoTieneCambiosSinMigrar()
         {
-            var script = contexto.GetService<IMigrator>().GenerateScript(MigracionAnterior, MigracionCorreccion);
-
-            var insert = script.IndexOf("INSERT INTO `Monedas` (`Id`, `Nombre`) VALUES ('VES', 'Bolívar Soberano');");
-            var delete = script.IndexOf($"DELETE FROM `Monedas` WHERE `Id` = '{CodigoInvalido}';");
-            Assert.True(insert >= 0, script);
-            Assert.True(delete > insert, "El codigo invalido se debe borrar despues de insertar el nuevo y redirigir las referencias");
-            Assert.Contains($"UPDATE `Mantenimientos` SET `MonedaMontoRecambioId` = 'VES' WHERE `MonedaMontoRecambioId` = '{CodigoInvalido}';", script);
-            Assert.Contains($"UPDATE `ServiciosReparadores` SET `MonedaMontoManoObraId` = 'VES' WHERE `MonedaMontoManoObraId` = '{CodigoInvalido}';", script);
-            Assert.Contains($"UPDATE `TiposCambio` SET `MonedaOrigenId` = 'VES' WHERE `MonedaOrigenId` = '{CodigoInvalido}';", script);
-            Assert.Contains($"UPDATE `TiposCambio` SET `MonedaDestinoId` = 'VES' WHERE `MonedaDestinoId` = '{CodigoInvalido}';", script);
-            Assert.Contains("UPDATE `TiposDocumento` SET `Descripcion` = 'Documento nacional de identidad (tarjeta física o credencial digital en dispositivos móviles)' WHERE `Id` = 1;", script);
+            //Desde EF Core 9, MigrateAsync falla al iniciar si el modelo difiere del snapshot de las migraciones.
+            Assert.False(contexto.Database.HasPendingModelChanges(), "Falta generar una migracion para el contexto del dominio");
         }
 
         [Fact]
-        public void Down_RestauraLosDatosAnteriores()
+        public void ModeloDeIdentidad_NoTieneCambiosSinMigrar()
         {
-            var script = contexto.GetService<IMigrator>().GenerateScript(MigracionCorreccion, MigracionAnterior);
+            Assert.False(modelo.Get<SiMaVehIdentidadContext>().Database.HasPendingModelChanges(), "Falta generar una migracion para el contexto de Identity");
+        }
 
-            Assert.Contains($"INSERT INTO `Monedas` (`Id`, `Nombre`) VALUES ('{CodigoInvalido}', 'Bolívar Soberano');", script);
-            Assert.Contains($"UPDATE `TiposCambio` SET `MonedaOrigenId` = '{CodigoInvalido}' WHERE `MonedaOrigenId` = 'VES';", script);
-            Assert.Contains("DELETE FROM `Monedas` WHERE `Id` = 'VES';", script);
-            Assert.Contains("Documento nacional de identidad manual o digital (formato tarjeta o credencial virtual para dispositivos móviles)", script);
+        [Theory]
+        [MemberData(nameof(TablasConSeedEIdAutogenerado))]
+        public void SecuenciaDelId_SeSincronizaDespuesDeInsertarLosDatosDeSeed(string tabla)
+        {
+            var script = contexto.GetService<IMigrator>().GenerateScript();
+
+            var ultimoInsert = script.LastIndexOf($"INSERT INTO \"{tabla}\" ");
+            var ultimaSincronizacion = script.LastIndexOf($"setval(pg_get_serial_sequence('\"{tabla}\"', 'Id')");
+            Assert.True(ultimoInsert >= 0, $"No hay datos de seed insertados en {tabla}");
+            Assert.True(ultimaSincronizacion > ultimoInsert,
+                $"La migracion que inserta datos en {tabla} tiene que llamar despues a SincronizarSecuenciaId(\"{tabla}\")");
         }
 
         [Fact]

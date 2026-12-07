@@ -4,6 +4,37 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-05 — Revisión final de la API (API 0.11.0)
+
+En la revisión general aparecieron tres defectos, que se corrigen, y cuatro mejoras, que el usuario eligió incluir.
+
+- **Los cuerpos no admiten relaciones** (corrección). OData 8 deserializa entidades anidadas y enlaces `@odata.bind`. Con eso, un Usuario podía crear un `ModeloVehiculo` dentro de su automóvil, o modificar uno compartido con un PATCH anidado, sin pasar por la matriz de acceso ni por los validadores. Ahora esos cuerpos responden 400. Así se cumple lo decidido en 2019: las relaciones van por `$ref`. Se rechazan al deserializar, en un solo lugar, en lugar de controlarlo en cada acción.
+- **PATCH valida la entidad resultante** (corrección). La validación automática veía el `Delta`, que no tiene validador, y aceptaba cualquier valor (por ejemplo, una patente vacía). Tampoco se puede cambiar el `Id` (antes respondía 500).
+- **Los enlaces de `$ref` se verifican** (corrección). Antes se tomaba la clave sin mirar el entity set: un enlace a `Paises(1)` asignaba la Marca 1. Un enlace mal formado o sin clave respondía 500. Ahora los dos casos responden 400.
+- **500 en JSON** (mejora elegida por el usuario): con el mismo formato que los demás errores (lista de mensajes). Las cancelaciones del cliente no se registran como error.
+- **Límite de intentos de login por IP** (mejora elegida por el usuario): 10 por minuto, configurable. Sin límite, cualquiera podía bloquear la cuenta del administrador indefinidamente con 5 intentos fallidos cada 5 minutos.
+- **Logs de Microsoft desde Info** (mejora elegida por el usuario): el archivo general registraba cada consulta de EF Core y el detalle interno de ASP.NET Core.
+- **Limpieza** (mejora elegida por el usuario): se quitaron constantes y métodos sin uso, y PUT busca la entidad una sola vez.
+
+## 2026-12-05 — .NET 10 y PostgreSQL (API 0.11.0)
+
+- **.NET 10 (LTS)** (pedido del usuario). .NET 8 y .NET 9 quedaron sin soporte el 10/11/2026. .NET 10 tiene soporte hasta noviembre de 2028; .NET 11 es de soporte estándar (STS).
+- **PostgreSQL en lugar de MySQL / MariaDB** (decisión del usuario). Pomelo, el proveedor de MySQL / MariaDB, no publicó versión para EF Core 10: la última (9.0.0) exige EF Core 9, que tampoco tiene soporte. El usuario descartó quedarse en EF Core 9. Alternativas descartadas:
+  - el fork comunitario de Pomelo (Microting), por depender de un tercero no oficial;
+  - el proveedor de Oracle (MySql.EntityFrameworkCore), que no soporta MariaDB oficialmente.
+  
+  Npgsql es un proveedor de primer nivel que sale con cada versión de EF Core.
+- **Migraciones reiniciadas**: una migración inicial por contexto (dominio e Identity), posible porque la aplicación no está en producción. Elimina las diferencias del snapshot de EF Core 5. Desde EF Core 9, esas diferencias impedían aplicar las migraciones al iniciar. Un test verifica que el modelo no tenga cambios sin migrar.
+- **Fechas sin zona horaria** (`timestamp without time zone`): se conserva el comportamiento del `datetime` de MySQL sin cambiar el dominio. Npgsql, por defecto, exige fechas UTC.
+- **Secuencias sincronizadas después del seed**: PostgreSQL no avanza la secuencia de Id al insertar datos iniciales con Id fijos. Cada migración con seed la lleva al mayor Id, y un test lo verifica.
+- **Las comparaciones de texto distinguen mayúsculas** (comportamiento por defecto de PostgreSQL). No se agregó una collation insensible: la aplicación no está en producción y las collations no deterministas de PostgreSQL no admiten `LIKE` (`contains` de OData).
+- **Se quitó el log a la tabla `Log`**: nunca funcionó (no estaba el proveedor instalado y la tabla no la creaban las migraciones).
+- **La cadena de conexión con contraseña sale de `appsettings.json`**: fuera de desarrollo se configura con una variable de entorno, como la clave JWT (las user-secrets solo se cargan en el entorno Development).
+- **PostgreSQL de desarrollo en Docker Compose** (`compose.yaml`, pedido del usuario), por ser lo más práctico. La credencial de desarrollo es fija: `simaveh-usr` / `simaveh`. El usuario aceptó que no es segura, para simplificar el desarrollo. Va versionada en `compose.yaml` y en `appsettings.Development.json`, que solo se usa en desarrollo: es la excepción a la regla anterior. En otros ambientes la contraseña sigue yendo en variables de entorno.
+- **Hosting con `WebApplication.CreateBuilder`** (decisión del usuario, en la revisión de cierre de la etapa): `Program` con top-level statements reemplaza a `Startup`. La configuración de MVC/OData y el pipeline HTTP pasan a extension methods de composición (`AgregarApi`, `UsarPipelineApi`) que comparten `Program` y el host de tests, como ya pasaba con la seguridad. Motivo: las dos copias ya habían divergido (los tests no pasaban por el middleware de excepciones).
+- **Script de datos de ejemplo reescrito para PostgreSQL** (decisión del usuario), en lugar de eliminarlo: sirve para cargar datos de prueba desde un cliente SQL. Se eliminó el script de la tabla `Log` (solo MySQL, sin uso).
+- **Paquetes con versión mayor nueva que no exige .NET 10, postergados**: OData 9 (con Microsoft.OpenApi.OData 3.x), NLog 6 y Swashbuckle UI 11. Ver [pendientes](pendientes.md).
+
 ## 2026-12-05 — Página de inicio en desarrollo
 
 - **Al iniciar en desarrollo se abre Swagger UI (`/swagger`) en lugar de `/simaveh`** (pedido del usuario). Desde la etapa 1 de roles, `/simaveh` exige sesión y el navegador recibía un 401. Swagger UI es anónimo y permite hacer el login y probar la API. Es solo configuración de arranque (`launchSettings.json`, `.vscode/launch.json`); la API no cambia.
@@ -40,7 +71,7 @@ Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuar
 
 - **Contrato OpenAPI generado en tiempo de ejecución** a partir de las rutas registradas: no puede quedar desactualizado. El front versiona una copia y genera su cliente desde ahí.
 - **Igualdad de entidades por identidad** (mismo tipo y mismo Id). Los duplicados por atributos se validan aparte.
-- **Correcciones de datos iniciales con migraciones SQL escritas a mano**, para no arrastrar diferencias del snapshot de EF Core 5.
+- **Correcciones de datos iniciales con migraciones SQL escritas a mano**, para no arrastrar diferencias del snapshot de EF Core 5. (Superada en la 0.11.0: se reiniciaron las migraciones.)
 - **SemVer** con la versión en un solo archivo para toda la solución.
 
 ## 2019–2020 — Diseño original

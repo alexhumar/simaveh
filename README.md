@@ -4,10 +4,15 @@ La especificacion funcional del sistema (dominio, reglas, endpoints, seguridad, 
 
 ## Comenzar:
 - Clonar el repositorio.
-- Instalar un motor mysql compatible (por ejemplo MariaDB).
-- Configurar un usuario especifico de sql para no utilizar el usuario root en caso que se considere pertinente.
-- Crear en el motor una base de datos denominada: simaveh.
-- En caso de ser necesario ajustar el connectionstring del appsettings.json.
+- Instalar el SDK de .NET 10 o posterior.
+- Base de datos PostgreSQL, con Docker (recomendado):
+  - Instalar Docker Desktop y abrirlo.
+  - Desde la raiz del repositorio: `docker compose up -d`. Levanta PostgreSQL 18 en localhost:5432, con la base `simaveh` y el usuario de desarrollo `simaveh-usr` / `simaveh` (los mismos de `appsettings.Development.json`, sin pasos adicionales).
+  - `docker compose down` la detiene; `docker compose down -v` ademas borra los datos.
+- Alternativa sin Docker: instalar PostgreSQL y crear el usuario `simaveh-usr` (contrasena `simaveh`) y la base `simaveh` de su propiedad.
+- Fuera de desarrollo, la cadena de conexion con contrasena y la clave JWT van en variables de entorno, nunca en el appsettings.json (las user-secrets solo se cargan en desarrollo):
+  `ConnectionStrings__DefaultConnection=Host=<servidor>;Port=5432;Database=simaveh;Username=<usuario>;Password=<contrasena>` y `Jwt__Clave=<clave de al menos 32 caracteres>`
+- Datos de ejemplo (opcional): `Documentation/Scripts/SMV - Script Post DataSeed.sql`, sobre una base recien creada (instrucciones en el propio script).
 - Al ejecutarse la solucion se generaran las tablas del modelo de datos y se inicializaran las tablas "fixture" con los datos necesarios para comenzar a utilizar la API.
 
 ## Contrato de la API:

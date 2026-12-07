@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SiMaVeh.Api.Seguridad;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Seguridad.Dtos;
 using SiMaVeh.Api.Seguridad.Interfaces;
@@ -17,8 +19,12 @@ namespace SiMaVeh.Api.Controllers
         /// <summary>
         /// Inicia sesion y devuelve un token JWT.
         /// </summary>
-        /// <remarks>Ante credenciales invalidas, cuenta bloqueada o inexistente responde siempre lo mismo (401).</remarks>
+        /// <remarks>
+        /// Ante credenciales invalidas, cuenta bloqueada o inexistente responde siempre lo mismo (401).
+        /// Los intentos por IP estan limitados (<see cref="PoliticaLimiteLogin"/>): al superarlos, 429.
+        /// </remarks>
         [AllowAnonymous]
+        [EnableRateLimiting(PoliticaLimiteLogin.Nombre)]
         [HttpPost(UriConstants.AuthLogin)]
         public async Task<IActionResult> Login([FromBody] SolicitudLogin solicitud) =>
             Responder(await servicioSesion.IniciarAsync(solicitud));

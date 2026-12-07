@@ -49,7 +49,8 @@ namespace SiMaVeh.Api.Contrato
                 {
                     ["200"] = Json("Sesion iniciada.", Ref(EsquemaRespuestaLogin)),
                     ["400"] = Json("Faltan el usuario o la contrasena.", Ref(EsquemaMensajes)),
-                    ["401"] = Json("Credenciales invalidas o cuenta bloqueada.", Ref(EsquemaMensajes))
+                    ["401"] = Json("Credenciales invalidas o cuenta bloqueada.", Ref(EsquemaMensajes)),
+                    ["429"] = Json("Demasiados intentos desde la misma IP: esperar lo que indica Retry-After.", Ref(EsquemaMensajes))
                 }
             });
 

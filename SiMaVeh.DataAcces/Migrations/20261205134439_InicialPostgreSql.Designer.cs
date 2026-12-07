@@ -4,20 +4,29 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using SiMaVeh.DataAccess.Model;
+
+#nullable disable
 
 namespace SiMaVeh.DataAccess.Migrations
 {
     [DbContext(typeof(SiMaVehContext))]
-    [Migration("20201116200021_InitialDataSeed")]
-    partial class InitialDataSeed
+    [Migration("20261205134439_InicialPostgreSql")]
+    partial class InicialPostgreSql
     {
+        /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("Relational:MaxIdentifierLength", 64)
-                .HasAnnotation("ProductVersion", "5.0.0");
+                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("Proxies:ChangeTracking", false)
+                .HasAnnotation("Proxies:CheckEquality", false)
+                .HasAnnotation("Proxies:LazyLoading", true)
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("SiMaVeh.DataAccess.Model.Relations.KitRepuesto", b =>
                 {
@@ -3262,8 +3271,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -3308,14 +3319,16 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Calle")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("LocalidadId")
                         .HasColumnType("bigint");
 
                     b.Property<int>("NumeroCalle")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -3330,11 +3343,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("DireccionId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("TipoEntidadReparadoraId")
                         .HasColumnType("bigint");
@@ -3351,25 +3366,25 @@ namespace SiMaVeh.DataAccess.Migrations
             modelBuilder.Entity("SiMaVeh.Domain.Models.EquipamientoAirbags", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<bool>("Acompanante")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("Conductor")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<int>("DelanteroDerecho")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("DelanteroIzquierdo")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("TraseroDerecho")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("TraseroIzquierdo")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -13624,11 +13639,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("MarcaId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("TipoFuenteEnergiaId")
                         .HasColumnType("bigint");
@@ -13839,11 +13856,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("MarcaId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -13858,11 +13877,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("CPA")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("PartidoId")
                         .HasColumnType("bigint");
@@ -43870,14 +43891,16 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<int>("Accion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("MonedaMontoRecambioId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<decimal>("MontoRecambio")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<long?>("RecambioId")
                         .HasColumnType("bigint");
@@ -43907,8 +43930,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -46793,8 +46818,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("AirbagsId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("GrupoModeloId")
                         .HasColumnType("bigint");
@@ -46803,7 +46830,7 @@ namespace SiMaVeh.DataAccess.Migrations
                         .HasColumnType("bigint");
 
                     b.Property<string>("Version")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -46819,10 +46846,10 @@ namespace SiMaVeh.DataAccess.Migrations
             modelBuilder.Entity("SiMaVeh.Domain.Models.Moneda", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -47601,7 +47628,7 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = "VES7​",
+                            Id = "VES",
                             Nombre = "Bolívar Soberano"
                         },
                         new
@@ -47732,32 +47759,34 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<int>("AnchuraSeccionalNominal")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("ConstruccionCarcasa")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("DiametroLLanta")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("IndiceCarga")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<string>("IndiceVelocidad")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("MarcaId")
                         .HasColumnType("bigint");
 
                     b.Property<string>("Modelo")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<int?>("RelacionAnchoAlto")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("Tipo")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -47772,8 +47801,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -47798,8 +47829,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("ProvinciaId")
                         .HasColumnType("bigint");
@@ -50903,20 +50936,22 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<int>("Anios")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("Dias")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<bool>("EsDefault")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<long>("Kilometros")
                         .HasColumnType("bigint");
 
                     b.Property<int>("Meses")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<long?>("ModeloVehiculoId")
                         .HasColumnType("bigint");
@@ -50939,14 +50974,16 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Apellido")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("NumeroDocumento")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("TipoDocumentoId")
                         .HasColumnType("bigint");
@@ -50955,7 +50992,9 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     b.HasIndex("TipoDocumentoId");
 
-                    b.ToTable("Personas");
+                    b.ToTable("Personas", (string)null);
+
+                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.PresionNeumatico", b =>
@@ -50964,17 +51003,19 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("NeumaticoId")
                         .HasColumnType("bigint");
 
                     b.Property<decimal>("RuedasDelanteras")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("RuedasTraseras")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<bool>("VehiculoCargado")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -50989,8 +51030,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("PaisId")
                         .HasColumnType("bigint");
@@ -51262,6 +51305,8 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("MarcaId")
                         .HasColumnType("bigint");
 
@@ -51269,7 +51314,9 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     b.HasIndex("MarcaId");
 
-                    b.ToTable("Recambios");
+                    b.ToTable("Recambios", (string)null);
+
+                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.ServicioReparador", b =>
@@ -51278,23 +51325,25 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<long?>("EntidadReparadoraId")
                         .HasColumnType("bigint");
 
                     b.Property<DateTime>("FechaFin")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<DateTime>("FechaInicio")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<decimal>("KilometrajeVehiculo")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<string>("MonedaMontoManoObraId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<decimal>("MontoManoObra")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<long?>("VehiculoId")
                         .HasColumnType("bigint");
@@ -51316,15 +51365,19 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.ToTable("TargetsMantenimiento");
+                    b.ToTable("TargetsMantenimiento", (string)null);
+
+                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Telefono", b =>
@@ -51333,8 +51386,10 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<int>("Numero")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<long?>("PersonaId")
                         .HasColumnType("bigint");
@@ -51357,17 +51412,19 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<decimal>("CoeficienteCambio")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<DateTime>("Fecha")
-                        .HasColumnType("datetime(6)");
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("MonedaDestinoId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("MonedaOrigenId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -51384,11 +51441,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -51398,7 +51457,7 @@ namespace SiMaVeh.DataAccess.Migrations
                         new
                         {
                             Id = 1L,
-                            Descripcion = "Documento nacional de identidad manual o digital (formato tarjeta o credencial virtual para dispositivos móviles)",
+                            Descripcion = "Documento nacional de identidad (tarjeta física o credencial digital en dispositivos móviles)",
                             Nombre = "DNI"
                         },
                         new
@@ -51433,11 +51492,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -51482,11 +51543,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -51537,11 +51600,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -51589,13 +51654,13 @@ namespace SiMaVeh.DataAccess.Migrations
             modelBuilder.Entity("SiMaVeh.Domain.Models.UbicacionPieza", b =>
                 {
                     b.Property<string>("Id")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<bool>("Izquierda")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("Superior")
-                        .HasColumnType("tinyint(1)");
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -51634,11 +51699,13 @@ namespace SiMaVeh.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint");
 
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
                     b.Property<int>("AnioFabricacion")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("Kilometraje")
-                        .HasColumnType("decimal(65,30)");
+                        .HasColumnType("numeric");
 
                     b.Property<long?>("ModeloVehiculoId")
                         .HasColumnType("bigint");
@@ -51652,21 +51719,23 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Vehiculos");
+                    b.ToTable("Vehiculos", (string)null);
+
+                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Reparador", b =>
                 {
                     b.HasBaseType("SiMaVeh.Domain.Models.Persona");
 
-                    b.ToTable("Reparadores");
+                    b.ToTable("Reparadores", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Usuario", b =>
                 {
                     b.HasBaseType("SiMaVeh.Domain.Models.Persona");
 
-                    b.ToTable("Usuarios");
+                    b.ToTable("Usuarios", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Kit", b =>
@@ -51674,12 +51743,12 @@ namespace SiMaVeh.DataAccess.Migrations
                     b.HasBaseType("SiMaVeh.Domain.Models.Recambio");
 
                     b.Property<string>("Descripcion")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Nombre")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
-                    b.ToTable("Kits");
+                    b.ToTable("Kits", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Repuesto", b =>
@@ -51687,14 +51756,14 @@ namespace SiMaVeh.DataAccess.Migrations
                     b.HasBaseType("SiMaVeh.Domain.Models.Recambio");
 
                     b.Property<string>("CodigoIdentificador")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<long?>("TargetMantenimientoId")
                         .HasColumnType("bigint");
 
                     b.HasIndex("TargetMantenimientoId");
 
-                    b.ToTable("Repuestos");
+                    b.ToTable("Repuestos", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Aceite", b =>
@@ -51702,19 +51771,19 @@ namespace SiMaVeh.DataAccess.Migrations
                     b.HasBaseType("SiMaVeh.Domain.Models.TargetMantenimiento");
 
                     b.Property<int>("ViscosidadSAEAltaTemperatura")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
                     b.Property<int>("ViscosidadSAEBajaTemperatura")
-                        .HasColumnType("int");
+                        .HasColumnType("integer");
 
-                    b.ToTable("Aceites");
+                    b.ToTable("Aceites", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Fluido", b =>
                 {
                     b.HasBaseType("SiMaVeh.Domain.Models.TargetMantenimiento");
 
-                    b.ToTable("Fluidos");
+                    b.ToTable("Fluidos", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Pieza", b =>
@@ -51722,11 +51791,11 @@ namespace SiMaVeh.DataAccess.Migrations
                     b.HasBaseType("SiMaVeh.Domain.Models.TargetMantenimiento");
 
                     b.Property<string>("UbicacionPiezaId")
-                        .HasColumnType("varchar(255) CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.HasIndex("UbicacionPiezaId");
 
-                    b.ToTable("Piezas");
+                    b.ToTable("Piezas", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.Domain.Models.Automovil", b =>
@@ -51734,15 +51803,15 @@ namespace SiMaVeh.DataAccess.Migrations
                     b.HasBaseType("SiMaVeh.Domain.Models.Vehiculo");
 
                     b.Property<string>("CodigoColorPintura")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("NumeroChasis")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
                     b.Property<string>("Patente")
-                        .HasColumnType("longtext CHARACTER SET utf8mb4");
+                        .HasColumnType("text");
 
-                    b.ToTable("Automoviles");
+                    b.ToTable("Automoviles", (string)null);
                 });
 
             modelBuilder.Entity("SiMaVeh.DataAccess.Model.Relations.KitRepuesto", b =>

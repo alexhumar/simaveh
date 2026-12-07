@@ -31,13 +31,19 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 
 ## Seguridad y operación
 
-- **Cadena de conexión con credenciales en `appsettings.json`** (versionado). Conviene moverla a user-secrets o a variables de entorno, como la clave JWT.
 - **Sin refresh token**: al vencer el token (8 h) hay que volver a iniciar sesión.
 - **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
-- **Tabla de log**: no la crean las migraciones (hay un script aparte), y las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
-- **Snapshot de migraciones**: se generó con EF Core 5. Una migración autogenerada va a arrastrar diferencias de anotación.
-- **Ambiente productivo**: sin definir hosting, CORS ni certificados.
+- **Rutas de log**: las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
+- **Ambiente productivo**: sin definir hosting, CORS ni certificados. Tampoco cómo obtener la IP real del cliente detrás de un proxy (encabezados reenviados): sin eso, el límite de intentos de login sería común a todos los clientes.
+- **Paquetes con versión mayor nueva**, postergados al pasar a .NET 10 porque traen cambios incompatibles propios:
+  - Microsoft.AspNetCore.OData 9, junto con Microsoft.OpenApi.OData 3.x y Microsoft.OData.Core 8;
+  - NLog 6, que cambia la configuración del archivado de los archivos de log;
+  - Swashbuckle.AspNetCore.SwaggerUI 11 y Microsoft.OpenApi 2.
+- **Búsquedas de texto sin distinguir mayúsculas**: con PostgreSQL, `$filter` distingue mayúsculas. **Sin definir** si se necesita una búsqueda insensible (por ejemplo, con `tolower` desde el front o con una collation en la base).
 
 ## Sin probar
 
-- **Escrituras de punta a punta contra la base real** (altas, ediciones, bajas, `$ref`, altas desde el padre, con las cuentas de los dos roles). Están cubiertas por tests automáticos con base en memoria, pero no se probaron desde el front contra MariaDB.
+- **Escrituras de punta a punta contra la base real** (altas, ediciones, bajas, `$ref`, altas desde el padre, con las cuentas de los dos roles). Están cubiertas por tests automáticos con base en memoria, pero no se probaron desde el front contra la base real (PostgreSQL desde la 0.11.0).
+
+
+- **Fechas contra PostgreSQL real**: el arranque, las migraciones, los datos iniciales, el login y las secuencias de Id se verificaron contra el contenedor de desarrollo (2026-12-05). Las fechas (`timestamp without time zone`) solo se verificaron con tests sin conexión.

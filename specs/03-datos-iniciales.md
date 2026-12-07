@@ -27,12 +27,14 @@ El detalle de los nombres y descripciones de los catálogos de tipos está en [P
 
 | Fecha | Migración | Corrección |
 | --- | --- | --- |
-| 2026-11-21 | `CorreccionDatosSeedMonedaYTipoDocumento` | Código de la moneda venezolana (VES) y descripción del DNI |
+| 2026-11-21 | `CorreccionDatosSeedMonedaYTipoDocumento` (eliminada) | Código de la moneda venezolana (VES) y descripción del DNI |
+
+Desde la 0.11.0 las migraciones se reiniciaron: las correcciones ya vienen incluidas en la migración inicial (`InicialPostgreSql`).
 
 ## Lo que no se carga
 
 - **No** se cargan vehículos, personas, talleres, repuestos, modelos ni servicios: son datos de uso.
-- La carpeta `Documentation/Scripts` tiene un script SQL opcional (`SMV - Script Post DataSeed.sql`) con **datos de ejemplo**: un grupo y modelos de vehículo, targets, repuestos y un kit, direcciones, talleres, personas, un automóvil y sus relaciones. No se ejecuta solo, y los Ids que usa suponen una base recién creada.
+- La carpeta `Documentation/Scripts` tiene un script SQL opcional para PostgreSQL (`SMV - Script Post DataSeed.sql`) con **datos de ejemplo**: un grupo y modelos de vehículo, targets, repuestos y un kit, direcciones, talleres, personas, un automóvil y sus relaciones. No se ejecuta solo: se corre con `psql` (el comando está en el script) o desde un cliente SQL. Los Ids que usa suponen una base recién creada, y al final lleva las secuencias de Id al mayor cargado, para que las altas por la API no choquen.
 
 ## Cuenta inicial
 

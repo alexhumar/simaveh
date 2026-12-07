@@ -70,8 +70,10 @@ namespace SiMaVeh.Api.Seguridad
             }
 
             //Agregar un telefono a un Usuario: tiene que ser propio (los de reparadores se ven, pero no se pueden tomar).
-            if (navegacionRef == nameof(Persona.Telefonos) && enlace != null
-                && !await verificador.PuedeModificarTelefonoAsync(verificador.ClaveDelEnlace(enlace)))
+            //Un enlace invalido sigue hasta la accion, que responde 400.
+            if (navegacionRef == nameof(Persona.Telefonos)
+                && verificador.TryClaveDelEnlace<Telefono>(enlace, out var telefonoId)
+                && !await verificador.PuedeModificarTelefonoAsync(telefonoId))
             {
                 return false;
             }

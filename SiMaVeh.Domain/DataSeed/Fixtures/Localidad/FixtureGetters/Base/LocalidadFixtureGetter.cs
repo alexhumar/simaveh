@@ -1,12 +1,12 @@
 ﻿using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
-using SiMaVeh.Domain.DataSeed.Fixtures.Localidad.Interfaces;
+using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Partido.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using System.Collections.Generic;
 
 namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Base
 {
-    public abstract class LocalidadFixtureGetter : ILocalidadFixtureGetter
+    public abstract class LocalidadFixtureGetter : IFixtureDetailGetter<long, DatosEntidad>
     {
         protected readonly IPartidoFixtureGetter partidoFixtureGetter;
         protected readonly IDatosEntidadBuilder datosEntidadBuilder;

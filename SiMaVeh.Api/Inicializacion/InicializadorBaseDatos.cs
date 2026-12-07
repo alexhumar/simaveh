@@ -15,7 +15,7 @@ namespace SiMaVeh.Api.Inicializacion
     /// y crea los roles y el administrador inicial.
     /// </summary>
     /// <remarks>
-    /// Se registra en Startup.ConfigureServices, antes que el servidor web, por eso termina antes de aceptar conexiones.
+    /// Es un IHostedService: el host lo inicia antes que el servidor web, por eso termina antes de aceptar conexiones.
     /// Aplicar migraciones al iniciar no es lo ideal, pero como el modelo no es grande, esta bien.
     /// </remarks>
     public class InicializadorBaseDatos(IServiceScopeFactory scopeFactory, ILogger<InicializadorBaseDatos> logger) : IHostedService

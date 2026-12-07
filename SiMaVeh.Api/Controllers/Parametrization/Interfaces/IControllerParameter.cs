@@ -1,5 +1,6 @@
 using SiMaVeh.Api.ErrorManagement.Interfaces;
 using SiMaVeh.Api.Model.Interfaces;
+using SiMaVeh.Api.Utils.Interfaces;
 using SiMaVeh.Domain.BusinessLogic.Entities.Interfaces;
 
 namespace SiMaVeh.Api.Controllers.Parametrization.Interfaces
@@ -33,5 +34,10 @@ namespace SiMaVeh.Api.Controllers.Parametrization.Interfaces
         /// ErrorsBuilder
         /// </summary>
         IErrorsBuilder ErrorsBuilder { get; }
+
+        /// <summary>
+        /// Validacion de la entidad resultante de un PATCH.
+        /// </summary>
+        IValidadorEntidades ValidadorEntidades { get; }
     }
 }
