@@ -52,6 +52,7 @@ namespace SiMaVeh.Api.Contrato
         private readonly IPoliticaAccesoEntidades politicaAcceso;
         private readonly IDescriptorSeguridadContrato seguridad;
         private readonly IDescriptorContratoAutenticacion autenticacion;
+        private readonly IDescriptorContratoProximosMantenimientos proximosMantenimientos;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -65,8 +66,10 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="politicaAcceso">Roles con escritura por entity set (x-simaveh-roles).</param>
         /// <param name="seguridad">Esquema bearer, 401 y 403 en las operaciones.</param>
         /// <param name="autenticacion">Operaciones de /auth, que no salen del modelo EDM.</param>
+        /// <param name="proximosMantenimientos">Operacion de /mantenimientos-proximos, que no sale del modelo EDM.</param>
         public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
-            IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion)
+            IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion,
+            IDescriptorContratoProximosMantenimientos proximosMantenimientos)
         {
             this.edmModel = edmModel;
             this.acciones = acciones;
@@ -74,6 +77,7 @@ namespace SiMaVeh.Api.Contrato
             this.politicaAcceso = politicaAcceso;
             this.seguridad = seguridad;
             this.autenticacion = autenticacion;
+            this.proximosMantenimientos = proximosMantenimientos;
             documento = new(Generar);
             json = new(() => Documento.SerializeAsJson(OpenApiSpecVersion.OpenApi3_0));
             yaml = new(() => Documento.SerializeAsYaml(OpenApiSpecVersion.OpenApi3_0));
@@ -167,6 +171,7 @@ namespace SiMaVeh.Api.Contrato
             AgregarVersion(resultado);
             seguridad.AgregarEsquema(resultado);
             autenticacion.Agregar(resultado);
+            proximosMantenimientos.Agregar(resultado);
 
             return resultado;
         }

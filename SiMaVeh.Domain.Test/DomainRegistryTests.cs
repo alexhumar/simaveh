@@ -1,5 +1,6 @@
 using FluentValidation;
 using SiMaVeh.Domain.BusinessLogic.Entities.Interfaces;
+using SiMaVeh.Domain.BusinessLogic.Mantenimientos.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
 using SiMaVeh.Domain.Enums;
 using SiMaVeh.Domain.Enums.Parsers.Interfaces;
@@ -49,6 +50,7 @@ namespace SiMaVeh.Domain.Test
             Assert.NotNull(contenedor.Get<ICalculadorIdUbicacionPieza>());
             Assert.NotNull(contenedor.Get<ICalculadorIdEquipamientoAirbags>());
             Assert.NotNull(contenedor.Get<IDatosEntidadBuilder>());
+            Assert.NotNull(contenedor.Get<ICalculadoraProximosMantenimientos>());
         }
     }
 }

@@ -48,5 +48,10 @@
         /// Restablecimiento de la contrasena de una cuenta, relativo a <see cref="AuthCuentas"/>/{id}.
         /// </summary>
         public const string AuthCuentasPassword = "password";
+
+        /// <summary>
+        /// Proximos mantenimientos de los vehiculos (fuera del prefijo OData).
+        /// </summary>
+        public const string ProximosMantenimientos = "mantenimientos-proximos";
     }
 }

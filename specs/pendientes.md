@@ -19,11 +19,8 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 - **Formatos**: no se validan la patente, el número de teléfono, el documento, el código postal (CPA) ni el código ISO de la moneda.
 - **Teléfono como entero**: no admite prefijos internacionales, ceros iniciales ni números de más de 10 dígitos.
 - **Textos con solo espacios**: hoy pasan la validación de "obligatorio".
-- **Periodicidad de mantenimiento**:
-  - Cómo se combinan km, días, meses y años.
-  - Si alguno puede faltar (hoy los cuatro son obligatorios y mayores a cero).
-  - Qué significa `EsDefault` respecto del modelo.
-- **Servicio reparador**: si su kilometraje debe actualizar o ser coherente con el del vehículo.
+- **Periodicidad de mantenimiento**: si una periodicidad `EsDefault` debe quedar sin modelo (hoy el modelo se ignora en las default), y si puede haber más de una periodicidad del mismo repuesto para el mismo modelo (hoy se usa la de menor Id).
+- **Próximos mantenimientos**: si hace falta avisar por otros medios (email, notificaciones) o guardar el historial de avisos. Hoy solo se consultan.
 - **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
 - **Tipo de cambio**: si las monedas de origen y destino pueden ser iguales (la validación existe pero está desactivada) y el sentido del coeficiente.
 - **EquipamientosAirbags / UbicacionesPieza**: si estos catálogos calculados se pueden modificar o borrar.
