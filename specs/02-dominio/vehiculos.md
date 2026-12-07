@@ -8,7 +8,7 @@ Vehículos y su catálogo técnico: marcas, modelos, equipamiento de airbags, fu
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
-| Kilometraje | decimal | `>= 0` |
+| Kilometraje | decimal | `>= 0`. Lo sube cada servicio reparador con más kilómetros ([02 - Mantenimiento](mantenimiento.md#servicioreparador)). Se puede editar a mano, incluso a un valor menor que el de sus servicios, para corregir errores de carga. |
 | AnioFabricacion | entero | `> 1890` |
 | Patente | texto | **Obligatorio**. El formato no se valida (pendiente en el código: "mejorar esta validación"). |
 | NumeroChasis | texto | **Obligatorio** |

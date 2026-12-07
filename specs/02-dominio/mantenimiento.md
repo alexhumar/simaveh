@@ -25,7 +25,9 @@ Reglas de negocio:
 - Un servicio con fecha de fin anterior a la de inicio se rechaza (400).
 - Propiedad: el servicio pertenece al dueño de su vehículo. Una cuenta de rol Usuario lo crea **desde su automóvil** (`POST /Automoviles(k)/ServiciosReparadores`), así nace vinculado. Ver [06 - Roles y propiedad](../06-roles-y-propiedad.md).
 - Validaciones desactivadas: `EntidadReparadora`, `MonedaMontoManoObra` y `Vehiculo` obligatorios.
-- **Sin definir**: si el kilometraje del servicio debe actualizar el kilometraje del vehículo o ser coherente con él. Hoy son independientes; los [próximos mantenimientos](#próximos-mantenimientos) usan el mayor de los dos.
+- **El servicio actualiza el kilometraje del vehículo, solo para arriba.** Al guardar un servicio (alta suelta o desde el automóvil, edición o cambio de vehículo por `$ref`), si su `KilometrajeVehiculo` es mayor que el `Kilometraje` del vehículo, el vehículo pasa a tener ese valor. Si es menor (por ejemplo, se carga un servicio viejo), el vehículo no cambia: el odómetro nunca baja. El vehículo se guarda en la misma operación que el servicio.
+- No se valida la coherencia entre servicios: se acepta un servicio con fecha posterior a otro y menos kilómetros.
+- Borrar un servicio no cambia el kilometraje del vehículo.
 
 ## Mantenimiento
 
@@ -85,7 +87,7 @@ Aviso de qué repuestos de cada vehículo están vencidos o por vencer. Se calcu
 - Desde el **último reemplazo**: el servicio con la fecha de fin más reciente. Se usan su `FechaFin` y su `KilometrajeVehiculo`.
 - Si **nunca se reemplazó**: desde 0 km y desde el 1 de enero del año de fabricación del vehículo. Se marca como *sin historial*.
 
-**Kilometraje actual**: el mayor entre el `Kilometraje` del vehículo y el `KilometrajeVehiculo` de sus servicios. Así, cargar un servicio con más kilómetros alcanza aunque el vehículo no se haya actualizado.
+**Kilometraje actual**: el mayor entre el `Kilometraje` del vehículo y el `KilometrajeVehiculo` de sus servicios. En general coinciden, porque cada servicio sube el del vehículo ([arriba](#servicioreparador)); difieren si el kilometraje del vehículo se corrigió a mano por debajo del de algún servicio.
 
 **Estado** de cada repuesto:
 

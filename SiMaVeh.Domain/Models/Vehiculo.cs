@@ -54,6 +54,30 @@ namespace SiMaVeh.Domain.Models
 
         #endregion
 
+        #region Kilometraje
+
+        /// <summary>
+        /// Registra un kilometraje leido del odometro (por ejemplo, el de un servicio reparador): si es mayor que el actual,
+        /// pasa a ser el kilometraje del vehiculo. El odometro nunca baja, asi que uno menor (un servicio viejo) no cambia nada.
+        /// </summary>
+        /// <remarks>
+        /// Es un metodo (no una propiedad) para que EF y OData no lo mapeen. El Kilometraje se puede seguir editando a mano,
+        /// incluso a un valor menor, para corregir errores de carga.
+        /// </remarks>
+        /// <param name="kilometraje"></param>
+        /// <returns></returns>
+        public Vehiculo RegistrarKilometraje(decimal kilometraje)
+        {
+            if (kilometraje > Kilometraje)
+            {
+                Kilometraje = kilometraje;
+            }
+
+            return this;
+        }
+
+        #endregion
+
         #region IEntityChanger
 
         /// <summary>

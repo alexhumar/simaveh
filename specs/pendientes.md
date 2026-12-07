@@ -20,7 +20,6 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 - **Teléfono como entero**: no admite prefijos internacionales, ceros iniciales ni números de más de 10 dígitos.
 - **Textos con solo espacios**: hoy pasan la validación de "obligatorio".
 - **Periodicidad de mantenimiento**: si una periodicidad `EsDefault` debe quedar sin modelo (hoy el modelo se ignora en las default), y si puede haber más de una periodicidad del mismo repuesto para el mismo modelo (hoy se usa la de menor Id).
-- **Servicio reparador**: si su kilometraje debe actualizar o ser coherente con el del vehículo. Los próximos mantenimientos usan el mayor de los dos.
 - **Próximos mantenimientos**: si hace falta avisar por otros medios (email, notificaciones) o guardar el historial de avisos. Hoy solo se consultan.
 - **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
 - **Tipo de cambio**: si las monedas de origen y destino pueden ser iguales (la validación existe pero está desactivada) y el sentido del coeficiente.

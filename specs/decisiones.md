@@ -12,7 +12,17 @@ Una de las funciones centrales del sistema: avisar qué repuestos de cada vehíc
 - **Periodicidad aplicable**: la del modelo del vehículo y, si no hay, la `EsDefault`.
 - **Qué repuestos se controlan**: los recomendados para el modelo, más los que ya se le reemplazaron al vehículo (un kit cuenta como cada uno de sus repuestos). Descartados: solo los ya reemplazados (no avisaría del primer cambio) y todos los que tengan periodicidad (avisaría de piezas que no corresponden al vehículo).
 - **Sin reemplazo previo, se cuenta desde 0 km y la fabricación** (1 de enero del año de fabricación), marcado como "sin historial". Descartado: no calcular nada para esos repuestos.
-- **Kilometraje actual: el mayor entre el del vehículo y el de sus servicios**, para que un servicio cargado con más kilómetros no deje el aviso desactualizado. No se resolvió si el servicio debe actualizar el vehículo (sigue en [pendientes](pendientes.md)).
+- **Kilometraje actual: el mayor entre el del vehículo y el de sus servicios**, para que un servicio cargado con más kilómetros no deje el aviso desactualizado. Con la decisión siguiente casi siempre coinciden; la diferencia queda para los kilometrajes corregidos a mano.
+
+### El servicio reparador actualiza el kilometraje del vehículo
+
+Resuelve el pendiente "si el kilometraje del servicio debe actualizar el del vehículo". Reglas elegidas por el usuario:
+
+- **Solo sube**: si el servicio tiene más kilómetros, el vehículo pasa a tenerlos; si tiene menos, no cambia. Descartado: tomar siempre el del servicio más reciente, que podía bajar el odómetro.
+- **Sin validar coherencia entre servicios** (fecha contra kilómetros), para no bloquear la carga de historial desordenado ni la corrección de errores en cualquier orden. Descartado: rechazar servicios incoherentes.
+- **El kilometraje del vehículo se puede corregir a mano**, incluso por debajo del de sus servicios. Descartado: rechazarlo, que obligaba a corregir primero el servicio.
+- **Los datos existentes se corrigen con una migración** (`KilometrajeDesdeServicios`): cada vehículo pasa a tener, como mínimo, el mayor kilometraje de sus servicios. No tiene reversión, porque no se guarda el valor anterior.
+- Se aplica en un único lugar, al guardar (`SiMaVehContext.SaveChanges`), y no en cada endpoint. Así cubre el alta suelta y desde el automóvil, PUT, PATCH y el `$ref` del vehículo.
 - **"Próximo" a 1.000 km o 30 días**, configurable. Descartados: un porcentaje del intervalo y solo ordenar sin umbral.
 - **Se calcula en cada consulta**, sin guardar avisos ni procesos en segundo plano. Se muestra en el panel de inicio del front. Emails y notificaciones quedan fuera de alcance.
 - **Endpoint fuera de OData** (`GET /mantenimientos-proximos`), como `/auth`: el resultado no es una entidad del modelo, y el generador del contrato solo describe rutas OData de entidades. Respeta los mismos filtros de propiedad que el resto.
