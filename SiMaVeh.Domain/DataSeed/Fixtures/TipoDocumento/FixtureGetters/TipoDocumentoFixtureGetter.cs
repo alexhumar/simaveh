@@ -1,5 +1,5 @@
 ﻿using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
-using SiMaVeh.Domain.DataSeed.Fixtures.TipoDocumento.Interfaces;
+using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using System.Collections.Generic;
 
@@ -8,7 +8,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.TipoDocumento.FixtureGetters
     /// <summary>
     /// Fixture getter de tipo documento
     /// </summary>
-    public class TipoDocumentoFixtureGetter : ITipoDocumentoFixtureGetter
+    public class TipoDocumentoFixtureGetter : IFixtureGetter<DatosEntidad>
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly ICollection<DatosEntidad> tiposDocumento;

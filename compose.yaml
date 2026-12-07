@@ -1,0 +1,31 @@
+# PostgreSQL para desarrollo.
+#   docker compose up -d      levanta la base (queda escuchando en localhost:5432)
+#   docker compose down       la detiene y conserva los datos
+#   docker compose down -v    la detiene y borra los datos (la API la recrea al iniciar)
+#
+# Credenciales SOLO DE DESARROLLO (simaveh-usr / simaveh), las mismas de appsettings.Development.json.
+# No usar en otro ambiente.
+name: simaveh
+
+services:
+  postgres:
+    image: postgres:18
+    container_name: simaveh-postgres
+    environment:
+      POSTGRES_DB: simaveh
+      POSTGRES_USER: simaveh-usr
+      POSTGRES_PASSWORD: simaveh
+    ports:
+      - "5432:5432"
+    volumes:
+      # Desde la imagen 18 los datos van en un subdirectorio por version: se monta la carpeta padre.
+      - simaveh-postgres-datos:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simaveh-usr -d simaveh"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  simaveh-postgres-datos:

@@ -24,10 +24,10 @@ Las 33 entidades exponen las mismas operaciones. Las respuestas son JSON OData (
 | Obtener | `GET /simaveh/Marcas(1)` | 200 con la entidad; 404 si no existe |
 | Navegación | `GET /simaveh/Marcas(1)/Categorias`, `GET /simaveh/GruposModelo(3)/Marca` | 200 con la colección o la entidad relacionada |
 | Propiedad suelta | `GET /simaveh/Provincias(1)/Nombre` | 200 con el valor |
-| Crear | `POST /simaveh/Marcas` + JSON | 201 con la entidad creada (incluye el Id); 400 si no valida |
+| Crear | `POST /simaveh/Marcas` + JSON | 201 con la entidad creada (incluye el Id); 400 si no valida o si el cuerpo trae relaciones |
 | Crear desde el padre | `POST /simaveh/Automoviles(5)/ServiciosReparadores` + JSON | 201 con el hijo ya vinculado; 404 si el padre no existe o es ajeno. Solo para los tres casos de la [matriz](06-roles-y-propiedad.md#matriz-de-operaciones). |
-| Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si no valida o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
-| Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 / 404 |
+| Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si no valida, si el cuerpo trae relaciones o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
+| Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 si la entidad resultante no valida, si el cuerpo trae relaciones o si cambia el `Id` ("El Id no se puede modificar."), sin guardar nada; 404 |
 | Borrar | `DELETE /simaveh/Marcas(1)` | 204; 404 si no existe |
 
 Claves:
@@ -37,7 +37,7 @@ Claves:
 
 ## Relaciones (`$ref`)
 
-Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Las relaciones se asignan aparte, entre entidades que ya existen:
+Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Un cuerpo con una relación, sea una entidad anidada (`"Marca": { ... }`), una colección (`"Categorias": [ ... ]`) o un enlace `@odata.bind`, responde **400** "Las relaciones no van en el cuerpo: '<navegación>' se asigna con $ref.", y no se crea ni modifica nada. Las relaciones se asignan aparte, entre entidades que ya existen:
 
 | Operación | Ruta | Cuerpo | Resultado |
 | --- | --- | --- | --- |
@@ -46,6 +46,7 @@ Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Las relaci
 | Quitar de una colección | `DELETE /simaveh/Marcas(1)/Categorias(2)/$ref` | — | 204 |
 
 - La URL de `@odata.id` es absoluta y usa la raíz del servicio que informa la propia API (el `@odata.context` de `GET /simaveh`), por ejemplo `https://localhost:44340/simaveh/Marcas(1)`.
+- El enlace tiene que tener la forma `<raíz>/Set(clave)` y apuntar al tipo de la navegación (o a un derivado: un `Automoviles(5)` vale para la navegación `Vehiculo`). Un enlace relativo, mal formado, sin clave o a otro entity set responde **400**.
 - Si la entidad o la relacionada no existe (o es ajena), responde 404. Si la navegación no admite esa operación, 501.
 - **No hay operación para vaciar una relación simple**: una vez asignada, solo se puede reemplazar por otra. Ver [pendientes](pendientes.md).
 - Qué operaciones admite cada relación está en la columna "Asignación" de cada entidad ([02 - Dominio](02-dominio/README.md)).
@@ -73,12 +74,13 @@ Todas las colecciones admiten:
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| 400 | Validación del dominio, datos mal formados, reglas de cuentas | Lista de mensajes. En las rutas OData llega como `{ "@odata.context": ..., "value": ["mensaje", ...] }`; en `/auth`, como `["mensaje", ...]`. |
+| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, enlace de `$ref` inválido, reglas de cuentas | Lista de mensajes. En las rutas OData llega como `{ "@odata.context": ..., "value": ["mensaje", ...] }`; en `/auth`, como `["mensaje", ...]`. El de un enlace de `$ref` inválido llega vacío. |
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
 | 501 | Operación `$ref` no soportada para esa navegación | Vacío |
-| 500 | Error inesperado | Texto: "Se produjo un error inesperado. Consulte el log de SiMaVeh." |
+| 429 | Demasiados intentos de login desde la misma IP ([05](05-seguridad.md#login)) | `["Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar."]`, con el encabezado `Retry-After` |
+| 500 | Error inesperado | JSON: `["Se produjo un error inesperado. Consulte el log de SiMaVeh."]`. El detalle queda en el log. Si el cliente cortó el pedido, no se responde nada ni se registra como error. |
 
 Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
 

@@ -51,11 +51,6 @@
         public const string RepuestosRecomendados = "RepuestosRecomendados";
 
         /// <summary>
-        /// TargetMantenimiento
-        /// </summary>
-        public const string TargetMantenimiento = "TargetMantenimiento";
-
-        /// <summary>
         /// Categorias
         /// </summary>
         public const string Categorias = "Categorias";

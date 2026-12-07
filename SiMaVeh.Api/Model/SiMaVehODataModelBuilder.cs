@@ -1,30 +1,26 @@
 using Microsoft.OData.Edm;
 using Microsoft.OData.ModelBuilder;
 using SiMaVeh.Api.Constants;
-using SiMaVeh.Api.Model.Interfaces;
 using SiMaVeh.Domain.BusinessLogic.Entities.Interfaces;
 using SiMaVeh.Domain.Models;
 
 namespace SiMaVeh.Api.Model
 {
     /// <summary>
-    /// Constructor
+    /// Construye el modelo EDM de OData: un entity set por entidad concreta, con sus opciones de consulta.
+    /// Se construye una sola vez, al iniciar (Program), y se registra como singleton.
     /// </summary>
-    /// <param name="entityTypeGetter"></param>
-    public class SiMaVehODataModelBuilder(IEntityTypeGetter entityTypeGetter) : IODataModelBuilder
+    /// <param name="entityTypeGetter">Nombres de los entity sets.</param>
+    public class SiMaVehODataModelBuilder(IEntityTypeGetter entityTypeGetter)
     {
         private readonly IEntityTypeGetter entityTypeGetter = entityTypeGetter;
 
         public IEdmModel GetEdmModel()
         {
-            //OrderBy es para que me permita ordenar incluso si estoy accediendo por navigation property
-            //El Expand choca bastante con el Page. Si al Page se le pasan parametros, cuando se trata de acceder
-            //a un recurso por GET y usando un $expand, da error. Hay que usar el Page sin parametros y en el Action
-            //del controller asociado especificar el tamanio de pagina. Page es deseable usarlo ya que habilita a
-            //$top y $skip.
-            //Para que quede todo masomenos andando, tuve que sacar de los controllers el PageSize, que parece que
-            //eso es lo que realmente choca con el expand. Saque eso y anda todo bien, pero no tengo paginacion
-            //implicita, sino que la tengo que hacer con $skip y $top. Tampoco funciona si se parametriza a .Page().
+            //OrderBy es para que me permita ordenar incluso si estoy accediendo por navigation property.
+            //El Expand choca con el Page parametrizado: si a .Page() se le pasan parametros, un GET con $expand da error.
+            //Por eso .Page() va sin parametros (habilita $top y $skip) y el tamanio de pagina lo fija cada action del
+            //controller con [EnableQuery(PageSize = ODataQueryConstants.PageSize)].
 
             //Las clases abstractas no las declaro mediante EntitySet. Unicamente a las clases derivadas.
             //Pero si necesitan opciones de consulta: OData valida $top, $count, etc. de una navegacion de coleccion con

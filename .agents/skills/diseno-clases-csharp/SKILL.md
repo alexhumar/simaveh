@@ -26,7 +26,7 @@ Crear una clase con su interfaz cuando la lógica cumpla al menos una de estas c
 - Interfaz en `<Carpeta>/Interfaces/I<Nombre>.cs`; implementación en `<Carpeta>/<Nombre>.cs`, con constructor primario: `public class ServicioCuentas(UserManager<Cuenta> userManager, …) : IServicioCuentas`.
 - **Registro**: Lamar (`WithDefaultConventions` en `ApiRegistry`, `DomainRegistry` y `DataAccessRegistry`) resuelve `IFoo` → `Foo` solo, así que **no hace falta registrarla**. Hay dos excepciones:
   - **Lifetime distinto del default**: los singletons se registran explícitamente en el `*Registry`, por ejemplo `GeneradorContratoOpenApi` y los descriptores que usa. Las dependencias de un singleton también tienen que ser singleton o sin estado por pedido.
-  - **Servicios que usa el host de tests**: `HostDePrueba` no usa Lamar. Lo que necesita (la seguridad, por ejemplo) se registra explícitamente en un extension method de composición que comparten `Startup` y `HostDePrueba` (`AgregarSeguridad`), o en el propio `HostDePrueba`.
+  - **Configuración compartida con el host de tests**: `HostDePrueba` usa los mismos registries de Lamar, pero lo que no sale de un registry (la seguridad, MVC/OData, el pipeline) se registra en un extension method de composición que comparten `Program` y `HostDePrueba` (`AgregarSeguridad`, `AgregarApi`, `UsarPipelineApi`). Lo propio de los tests (bases InMemory, por ejemplo) va en el propio `HostDePrueba`.
 - Interfaces chicas y por responsabilidad: `IValidadorSesion`, `ICuentaActual`, `IServicioCuentas`. Evitar un "servicio de todo".
 - **Controllers delgados**: validan la forma del pedido y traducen el resultado a HTTP. Las reglas de negocio van en servicios que devuelven `ResultadoOperacion` / `ResultadoOperacion<T>` (`Utils/`). La traducción a status code está en `ControllerConResultados`.
 
@@ -55,7 +55,7 @@ Nunca:
   - `IPostConfigureOptions<T>` para completar valores, como la clave efímera de desarrollo (`ConfiguradorOpcionesJwt`).
   - `IConfigureNamedOptions<T>` para configurar opciones de terceros a partir de las propias (`ConfiguradorJwtBearer`).
   - No usar lambdas con lógica dentro del extension method de registro.
-- Los secretos (claves, contraseñas) nunca van en un `appsettings` versionado: van en user-secrets o en variables de entorno.
+- Los secretos (claves, contraseñas) nunca van en un `appsettings` versionado: van en variables de entorno (o en user-secrets, que solo se cargan en desarrollo). Única excepción: la credencial fija de la base de desarrollo en `appsettings.Development.json` (ver `specs/decisiones.md`).
 
 ## 4. Archivos, nombres y textos
 
@@ -67,7 +67,7 @@ Nunca:
 ## 5. Tests
 
 - **Unitarios**: instanciar la clase con fakes o dobles de sus interfaces. Ejemplos: `UsuariosDePrueba` para `IRepository<Usuario,long>`, `Options.Create(...)` para opciones, y un `TimeProvider` propio (`RelojFijo`) para la hora.
-- **HTTP**: `HostDePrueba` replica la configuración de `Startup`. Para reemplazar un servicio, registrarlo ahí. Si el servicio es nuevo y lo usa el host, agregarlo también al extension method de composición correspondiente.
+- **HTTP**: `HostDePrueba` replica la configuración de `Program`. Para reemplazar un servicio, registrarlo ahí. Si el servicio es nuevo y lo usa el host, agregarlo también al extension method de composición correspondiente.
 - **Si algo cuesta testear**, casi siempre es un `static` o un `new` de una dependencia escondido: convertirlo en inyectable.
 
 ## 6. Ejemplos del repo

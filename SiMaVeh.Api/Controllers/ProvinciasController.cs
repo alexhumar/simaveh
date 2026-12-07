@@ -85,26 +85,6 @@ namespace SiMaVeh.Api.Controllers
             return ResultFromHttpStatusCode(resultado);
         }
 
-        ///// <summary>
-        ///// Borra la referencia al pais - no aplica pero lo dejo para saber como se implementa en caso de llegar a necesitarlo en alguna entidad
-        ///// </summary>
-        ///// <param name="key"></param>
-        ///// <param name="navigationProperty"></param>
-        ///// <param name="link"></param>
-        ///// <returns></returns>
-        //public override async Task<IActionResult> DeleteRef([FromODataUri] long key, string navigationProperty)
-        //{
-        //    var resultado = HttpStatusCode.NotImplemented;
-        //    var paisTypeName = entityTypeGetter.GetTypeAsString<Pais, long>();
-
-        //    if (navigationProperty.Equals(paisTypeName))
-        //    {
-        //        resultado = await relatedEntityRemover.TryRemoveRelatedEntityAsync<Provincia, long, Pais, long>(Request, key);
-        //    }
-
-        //    return ResultFromHttpStatusCode(resultado);
-        //}
-
         #endregion
     }
 }

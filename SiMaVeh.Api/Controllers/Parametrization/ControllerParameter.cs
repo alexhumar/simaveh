@@ -1,6 +1,7 @@
 using SiMaVeh.Api.Controllers.Parametrization.Interfaces;
 using SiMaVeh.Api.ErrorManagement.Interfaces;
 using SiMaVeh.Api.Model.Interfaces;
+using SiMaVeh.Api.Utils.Interfaces;
 using SiMaVeh.Domain.BusinessLogic.Entities.Interfaces;
 
 namespace SiMaVeh.Api.Controllers.Parametrization
@@ -16,11 +17,13 @@ namespace SiMaVeh.Api.Controllers.Parametrization
     /// <param name="relatedEntityRemover"></param>
     /// <param name="entityTypeGetter"></param>
     /// <param name="errorsBuilder"></param>
+    /// <param name="validadorEntidades"></param>
     public class ControllerParameter(IODataRelatedEntityChanger relatedEntityChanger,
         IODataRelatedEntityAdder relatedEntityAdder,
         IODataRelatedEntityRemover relatedEntityRemover,
         IEntityTypeGetter entityTypeGetter,
-        IErrorsBuilder errorsBuilder) : IControllerParameter
+        IErrorsBuilder errorsBuilder,
+        IValidadorEntidades validadorEntidades) : IControllerParameter
     {
         /// <summary>
         /// RelatedEntityChanger
@@ -46,5 +49,10 @@ namespace SiMaVeh.Api.Controllers.Parametrization
         /// ErrorsBuilder
         /// </summary>
         public IErrorsBuilder ErrorsBuilder { get; } = errorsBuilder;
+
+        /// <summary>
+        /// ValidadorEntidades
+        /// </summary>
+        public IValidadorEntidades ValidadorEntidades { get; } = validadorEntidades;
     }
 }

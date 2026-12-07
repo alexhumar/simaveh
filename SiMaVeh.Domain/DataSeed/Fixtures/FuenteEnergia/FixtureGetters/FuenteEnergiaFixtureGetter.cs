@@ -1,5 +1,5 @@
 ﻿using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
-using SiMaVeh.Domain.DataSeed.Fixtures.FuenteEnergia.Interfaces;
+using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Marca.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.TipoFuenteEnergia.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
@@ -10,7 +10,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.FuenteEnergia.FixtureGetters
     /// <summary>
     /// Fixture getter de fuente energia
     /// </summary>
-    public class FuenteEnergiaFixtureGetter : IFuenteEnergiaFixtureGetter
+    public class FuenteEnergiaFixtureGetter : IFixtureGetter<DatosFuenteEnergia>
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly IMarcaFixtureGetter marcaFixtureGetter;

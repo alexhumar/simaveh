@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,16 +16,17 @@ namespace SiMaVeh.Api.Extensions
 {
     /// <summary>
     /// Registro de la autenticacion (ASP.NET Identity + JWT), la autorizacion y los servicios de seguridad.
-    /// Lo usan Startup y el host de pruebas, asi los tests ejercitan la misma configuracion.
+    /// Lo usan Program y el host de pruebas, asi los tests ejercitan la misma configuracion.
     /// </summary>
     /// <remarks>
-    /// Los servicios se registran explicitamente (no por la convencion de Lamar) porque el host de pruebas no usa Lamar.
-    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: MySQL en Startup, InMemory en tests.
+    /// Los servicios se registran explicitamente (no por la convencion de Lamar), para que la configuracion de seguridad este en un solo lugar.
+    /// El almacen de Identity (<see cref="SiMaVehIdentidadContext"/>) se registra aparte: PostgreSQL en Program, InMemory en tests.
     /// </remarks>
     public static class ServiceCollectionSeguridadExtension
     {
         /// <summary>
-        /// Registra Identity, la autenticacion JWT, la politica por defecto (cuenta autenticada) y los servicios de seguridad.
+        /// Registra Identity, la autenticacion JWT, la politica por defecto (cuenta autenticada), el limite de intentos
+        /// del login y los servicios de seguridad.
         /// </summary>
         public static IServiceCollection AgregarSeguridad(this IServiceCollection services, IConfiguration configuration)
         {
@@ -33,6 +36,10 @@ namespace SiMaVeh.Api.Extensions
                 .ValidateOnStart();
             services.AddSingleton<IPostConfigureOptions<OpcionesJwt>, ConfiguradorOpcionesJwt>();
             services.AddSingleton<IValidateOptions<OpcionesJwt>, ValidadorOpcionesJwt>();
+            services.AddOptions<OpcionesLimiteLogin>()
+                .Bind(configuration.GetSection(OpcionesLimiteLogin.Seccion))
+                .ValidateOnStart();
+            services.AddSingleton<IValidateOptions<OpcionesLimiteLogin>, ValidadorOpcionesLimiteLogin>();
 
             services.AddSingleton(TimeProvider.System);
             services.AddMemoryCache();
@@ -73,6 +80,13 @@ namespace SiMaVeh.Api.Extensions
                 .AddJwtBearer();
             services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfiguradorJwtBearer>();
             services.AddScoped<EventosJwtBearer>();
+
+            //Intentos de inicio de sesion por IP (AuthController.Login): 429 al superarlos.
+            services.AddRateLimiter(opciones =>
+            {
+                opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                opciones.AddPolicy<string, PoliticaLimiteLogin>(PoliticaLimiteLogin.Nombre);
+            });
 
             //Todo requiere una cuenta autenticada, salvo lo marcado con [AllowAnonymous] (login, version, contrato).
             services.AddAuthorization(opciones => opciones.FallbackPolicy =

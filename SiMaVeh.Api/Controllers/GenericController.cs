@@ -8,6 +8,7 @@ using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Controllers.Parametrization.Interfaces;
 using SiMaVeh.Api.ErrorManagement.Interfaces;
 using SiMaVeh.Api.Model.Interfaces;
+using SiMaVeh.Api.Utils.Interfaces;
 using SiMaVeh.DataAccess.Repository;
 using SiMaVeh.Domain.BusinessLogic.Entities.Interfaces;
 using SiMaVeh.Domain.Models;
@@ -59,6 +60,11 @@ namespace SiMaVeh.Api.Controllers
         /// </summary>
         protected readonly IErrorsBuilder errorsBuilder = parameters.ErrorsBuilder;
 
+        /// <summary>
+        /// validadorEntidades
+        /// </summary>
+        protected readonly IValidadorEntidades validadorEntidades = parameters.ValidadorEntidades;
+
         protected IActionResult ResultFromHttpStatusCode(HttpStatusCode httpStatusCode)
         {
             return httpStatusCode switch
@@ -72,15 +78,6 @@ namespace SiMaVeh.Api.Controllers
             };
         }
 
-        /// <summary>
-        /// ExisteEntidad
-        /// </summary>
-        /// <param name="key"></param>
-        /// <returns>Si existe entidad</returns>
-        protected async Task<bool> ExisteEntidad(TBeId key)
-        {
-            return await repository.FindAsync(key) != null;
-        }
 
         /// <summary>
         /// Busca la entidad por key y devuelve el valor seleccionado, o NotFound si la entidad no existe.
@@ -195,12 +192,10 @@ namespace SiMaVeh.Api.Controllers
                 return BadRequest();
             }
 
-            if (!await ExisteEntidad(key))
+            if (!await repository.UpdateAsync(entity))
             {
                 return NotFound();
             }
-
-            await repository.UpdateAsync(entity);
 
             return Updated(entity);
         }
@@ -208,6 +203,10 @@ namespace SiMaVeh.Api.Controllers
         /// <summary>
         /// Actualiza una entidad existente
         /// </summary>
+        /// <remarks>
+        /// La validacion automatica ve el Delta, no la entidad: se valida la entidad resultante antes de guardar.
+        /// Si no es valida, no se guarda nada (el contexto es del pedido y se descarta).
+        /// </remarks>
         /// <param name="key"></param>
         /// <param name="entity"></param>
         /// <returns>Entidad actualizada</returns>
@@ -219,6 +218,11 @@ namespace SiMaVeh.Api.Controllers
                 return BadRequest(errorsBuilder.BuildErrors(ModelState));
             }
 
+            if (entity.GetChangedPropertyNames().Contains(nameof(DomainMember<>.Id)))
+            {
+                return BadRequest(new[] { MensajesApi.ClaveNoModificable });
+            }
+
             var existingEntity = await repository.FindAsync(key);
             if (existingEntity == null)
             {
@@ -226,6 +230,12 @@ namespace SiMaVeh.Api.Controllers
             }
 
             entity.Patch(existingEntity);
+
+            var errores = await validadorEntidades.ValidarAsync(existingEntity);
+            if (errores.Count > 0)
+            {
+                return BadRequest(errores);
+            }
 
             await repository.SaveChangesAsync();
 
@@ -257,9 +267,9 @@ namespace SiMaVeh.Api.Controllers
         /// <param name="key"></param>
         /// <param name="navigationProperty"></param>
         /// <returns></returns>
-        public virtual async Task<IActionResult> DeleteRef([FromODataUri] TBeId key, string navigationProperty)
+        public virtual Task<IActionResult> DeleteRef([FromODataUri] TBeId key, string navigationProperty)
         {
-            return await Task.Run(() => StatusCode((int)HttpStatusCode.NotImplemented));
+            return Task.FromResult<IActionResult>(StatusCode((int)HttpStatusCode.NotImplemented));
         }
 
         /// <summary>
@@ -269,9 +279,9 @@ namespace SiMaVeh.Api.Controllers
         /// <param name="relatedKey"></param>
         /// <param name="navigationProperty"></param>
         /// <returns></returns>
-        public virtual async Task<IActionResult> DeleteRef([FromODataUri] TBeId key, [FromODataUri] string relatedKey, string navigationProperty)
+        public virtual Task<IActionResult> DeleteRef([FromODataUri] TBeId key, [FromODataUri] string relatedKey, string navigationProperty)
         {
-            return await Task.Run(() => StatusCode((int)HttpStatusCode.NotImplemented));
+            return Task.FromResult<IActionResult>(StatusCode((int)HttpStatusCode.NotImplemented));
         }
     }
 }
