@@ -78,6 +78,10 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 | Skill | Cuándo |
 | --- | --- |
 | `diseno-clases-csharp` | Al crear, modificar o revisar clases, servicios, helpers, validaciones, opciones o controllers C#: inyectables vs `static`, options pattern, un tipo por archivo, constantes, tests. |
+| `find-skills` (terceros) | Para buscar e instalar skills nuevos. |
+| `grill-me` (terceros) | Solo a pedido del usuario: entrevista para afinar un plan o un diseño. |
+
+**Skills de terceros**: se instalan con `npx skills` y quedan registrados (origen y commit) en `skills-lock.json`. El instalador crea `.claude/skills/<nombre>` como junction con ruta absoluta hacia `.agents/skills/<nombre>`. Git no las reconoce como enlaces (`core.symlinks=false`) y las trata como carpetas, así que se commitearía todo el contenido duplicado; además, la ruta absoluta se rompe en otro clon. **Después de instalar o actualizar**, reemplazar la junction por el puntero: borrarla con `cmd /c rmdir .claude\skills\<nombre>` (sin `/s`, para no tocar `.agents`) y crear `.claude/skills/<nombre>/SKILL.md` con el mismo frontmatter que el de `.agents` y el texto de puntero. Ver `grill-me` como ejemplo. Los skills de terceros no se editan a mano.
 
 ### Domain (`SiMaVeh.Domain`)
 - Todas las entidades derivan de `DomainMember<TId>` (mayormente `long`; `Moneda`, `UbicacionPieza` y `EquipamientoAirbags` usan claves `string`). Todas las propiedades son `virtual` porque están habilitados los proxies de lazy loading de EF.
