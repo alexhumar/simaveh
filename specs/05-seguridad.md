@@ -36,6 +36,8 @@
 - Faltan usuario o contraseña: 400 "Ingresar usuario y contraseña."
 - Credenciales incorrectas, cuenta inexistente o bloqueada: siempre el mismo **401** "Usuario o contraseña incorrectos.", para no revelar cuál es el caso.
 - **Bloqueo por intentos**: 5 intentos fallidos seguidos bloquean la cuenta 5 minutos.
+- **Límite por IP**: como máximo 10 intentos de login por minuto desde la misma dirección IP (ventana fija, configurable con `LimiteLogin:Intentos` y `LimiteLogin:VentanaSegundos`). Al superarlo responde **429** "Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar.", con el encabezado `Retry-After`, sin verificar las credenciales. Así nadie puede bloquear una cuenta (por ejemplo, la del administrador) repitiendo intentos fallidos sin límite, ni probar contraseñas contra muchas cuentas. Con una configuración inválida (valores menores o iguales a cero), la API no arranca.
+  - Detrás de un proxy, todos los pedidos llegan con la IP del proxy. **Sin definir** mientras no esté definido el hosting (ver [pendientes](pendientes.md)).
 
 ### Cambio de contraseña propia
 
@@ -55,7 +57,7 @@
 | Claims | `sub` (id de la cuenta), `name` (usuario), `email`, `role`, `sello` (security stamp), `usuario_id` (si la cuenta está vinculada) |
 
 - No hay *refresh token*: al vencer, hay que iniciar sesión de nuevo.
-- La **clave de firma** (`Jwt:Clave`, de al menos 32 caracteres) es secreta. Va en user-secrets o en una variable de entorno, **nunca** en un `appsettings` versionado.
+- La **clave de firma** (`Jwt:Clave`, de al menos 32 caracteres) es secreta. Va en una variable de entorno (`Jwt__Clave`), **nunca** en un `appsettings` versionado. En desarrollo también puede ir en user-secrets, que solo se cargan en ese entorno.
   - Sin clave válida, la API **no arranca**.
   - En desarrollo, si falta, se genera una efímera: los tokens dejan de valer al reiniciar.
 
@@ -104,4 +106,4 @@ El detalle de los dos niveles está en [06 - Roles y propiedad](06-roles-y-propi
 
 - Cambiar la contraseña de `admin` al primer ingreso. La interfaz lo recuerda con un aviso.
 - En producción: definir `Jwt:Clave` por variable de entorno y no usar los valores por defecto de `AdministradorInicial`.
-- La cadena de conexión de `appsettings.json` contiene credenciales de la base. **Sin definir**: moverla a user-secrets o a variables de entorno, como la clave JWT. Ver [pendientes](pendientes.md).
+- La contraseña de la base no está en `appsettings.json`: fuera de desarrollo se configura por variable de entorno, como la clave JWT ([08](08-persistencia-y-operacion.md#configuración)).

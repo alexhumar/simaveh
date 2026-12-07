@@ -1,6 +1,6 @@
 ﻿using SiMaVeh.Domain.Constants;
 using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
-using SiMaVeh.Domain.DataSeed.Fixtures.EquipamientoAirbags.Interfaces;
+using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using SiMaVeh.Domain.Enums;
 using SiMaVeh.Domain.Utils;
@@ -11,7 +11,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.EquipamientoAirbags.FixtureGetters
     /// <summary>
     /// Fixture getter de equipamiento airbags
     /// </summary>
-    public class EquipamientoAirbagsFixtureGetter : IEquipamientoAirbagsFixtureGetter
+    public class EquipamientoAirbagsFixtureGetter : IFixtureGetter<DatosEquipamientoAirbags>
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly ICollection<DatosEquipamientoAirbags> equipamientosAirbags;

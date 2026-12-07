@@ -6,27 +6,12 @@
     public class ODataQueryConstants
     {
         /// <summary>
-        /// MaxItemsPerPage
-        /// </summary>
-        public const int MaxItemsPerPage = 2;
-
-        /// <summary>
-        /// MaxDepthNav
+        /// Niveles de $expand permitidos.
         /// </summary>
         public const int MaxDepthNav = 1;
 
         /// <summary>
-        /// MaxTop
-        /// </summary>
-        public const int MaxTop = 10;
-
-        /// <summary>
-        /// MaxSkip
-        /// </summary>
-        public const int MaxSkip = 10;
-
-        /// <summary>
-        /// PageSize
+        /// Elementos por respuesta en las colecciones (paginacion del servidor).
         /// </summary>
         public const int PageSize = 25;
     }

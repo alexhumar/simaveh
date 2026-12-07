@@ -39,11 +39,11 @@ namespace SiMaVeh.DataAccess.Repository
         Task<int> RemoveAsync(TBe element);
 
         /// <summary>
-        /// Actualiza los valores de una entidad existente y persiste los cambios.
+        /// Copia los valores simples de una entidad desconectada sobre la existente con el mismo Id y persiste los cambios.
         /// </summary>
         /// <param name="element"></param>
-        /// <returns>Cantidad de registros afectados</returns>
-        Task<int> UpdateAsync(TBe element);
+        /// <returns>Si la entidad existe (con los filtros de propiedad aplicados); si no existe, no hace nada.</returns>
+        Task<bool> UpdateAsync(TBe element);
 
         /// <summary>
         /// Persiste los cambios pendientes.

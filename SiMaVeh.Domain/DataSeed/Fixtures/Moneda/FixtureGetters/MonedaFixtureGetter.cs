@@ -1,5 +1,5 @@
 using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
-using SiMaVeh.Domain.DataSeed.Fixtures.Moneda.Interfaces;
+using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using System.Collections.Generic;
 
@@ -8,7 +8,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Moneda.FixtureGetters
     /// <summary>
     /// Fixture getter de moneda
     /// </summary>
-    public class MonedaFixtureGetter : IMonedaFixtureGetter
+    public class MonedaFixtureGetter : IFixtureGetter<DatosMoneda>
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly ICollection<DatosMoneda> monedas;

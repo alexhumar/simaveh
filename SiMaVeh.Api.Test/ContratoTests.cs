@@ -136,7 +136,7 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void ApiRegistry_RegistraElGeneradorComoSingleton()
         {
-            //Mismo cableado que Startup: servicios de MVC/OData mas el ApiRegistry de Lamar.
+            //Mismo cableado que Program: servicios de MVC/OData mas el ApiRegistry de Lamar.
             var servicios = new Lamar.ServiceRegistry();
             servicios.AddSingleton<Microsoft.OData.Edm.IEdmModel>(new Model.SiMaVehODataModelBuilder(new Domain.BusinessLogic.Entities.EntityTypeGetter()).GetEdmModel());
             servicios.AddLogging();
