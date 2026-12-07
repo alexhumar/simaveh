@@ -44,7 +44,11 @@ namespace SiMaVeh.Api.Model
                 return HttpStatusCode.BadRequest;
             }
 
-            var relatedBeKey = uriParser.GetKeyFromRelatedEntityUri<TRelatedBeId>(relatedBeLink);
+            if (!uriParser.TryParsearEnlace<TRelatedBe, TRelatedBeId>(relatedBeLink, out var relatedBeKey))
+            {
+                return HttpStatusCode.BadRequest;
+            }
+
             var result = await relatedEntityAdder.TryAddRelatedEntityAsync<TTargetBe, TTargetBeId, TRelatedBe, TRelatedBeId>(targetBeKey, relatedBeKey);
 
             return result ? HttpStatusCode.NoContent : HttpStatusCode.NotFound;

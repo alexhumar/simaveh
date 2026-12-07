@@ -34,7 +34,7 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 - **Sin refresh token**: al vencer el token (8 h) hay que volver a iniciar sesión.
 - **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
 - **Rutas de log**: las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
-- **Ambiente productivo**: sin definir hosting, CORS ni certificados.
+- **Ambiente productivo**: sin definir hosting, CORS ni certificados. Tampoco cómo obtener la IP real del cliente detrás de un proxy (encabezados reenviados): sin eso, el límite de intentos de login sería común a todos los clientes.
 - **Paquetes con versión mayor nueva**, postergados al pasar a .NET 10 porque traen cambios incompatibles propios:
   - Microsoft.AspNetCore.OData 9, junto con Microsoft.OpenApi.OData 3.x y Microsoft.OData.Core 8;
   - NLog 6, que cambia la configuración del archivado de los archivos de log;

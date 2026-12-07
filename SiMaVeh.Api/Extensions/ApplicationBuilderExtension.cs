@@ -10,13 +10,17 @@ namespace SiMaVeh.Api.Extensions
     public static class ApplicationBuilderExtension
     {
         /// <summary>
-        /// Manejo de excepciones, Swagger UI, ruteo, autenticacion, autorizacion y controllers, en ese orden.
+        /// Manejo de excepciones, Swagger UI, ruteo, limite de pedidos, autenticacion, autorizacion y controllers, en ese orden.
         /// </summary>
+        /// <remarks>
+        /// El limitador va despues del ruteo porque sus politicas se asignan por endpoint ([EnableRateLimiting]).
+        /// </remarks>
         public static void UsarPipelineApi(this IApplicationBuilder app)
         {
             app.UseMiddleware<ResponseExceptionMiddleware>();
             app.ConfigurarSwaggerUI();
             app.UseRouting();
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllers());

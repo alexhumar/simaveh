@@ -47,7 +47,9 @@ namespace SiMaVeh.Api.Test.Helpers
         /// </summary>
         /// <param name="configuracion">Valores de configuracion adicionales o que reemplazan a los de prueba (null borra la clave).</param>
         /// <param name="entorno">Entorno del host (por defecto Production, como el HostBuilder).</param>
-        public static async Task<IHost> CrearAsync(IDictionary<string, string> configuracion = null, string entorno = null)
+        /// <param name="servicios">Registros que reemplazan a los reales (ej. un servicio que falla), o null.</param>
+        public static async Task<IHost> CrearAsync(IDictionary<string, string> configuracion = null, string entorno = null,
+            Action<IServiceCollection> servicios = null)
         {
             var edmModel = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
             var sufijo = Guid.NewGuid().ToString();
@@ -88,6 +90,7 @@ namespace SiMaVeh.Api.Test.Helpers
                         services.AgregarApi(edmModel)
                             .AddApplicationPart(typeof(ApiRegistry).Assembly)
                             .AddApplicationPart(typeof(Microsoft.AspNetCore.OData.Routing.Controllers.MetadataController).Assembly);
+                        servicios?.Invoke(services);
                     })
                     .Configure(app => app.UsarPipelineApi()))
                 .StartAsync(TestContext.Current.CancellationToken);

@@ -98,9 +98,9 @@ namespace SiMaVeh.DataAccess.Test.Repository
             await repository.AddAsync(Nuevo(1, "Celular"));
 
             //Instancia desconectada, como la que llega en el body de un PUT.
-            var afectados = await repository.UpdateAsync(new TipoTelefono { Id = 1, Nombre = "Movil", Descripcion = "Nueva" });
+            var existe = await repository.UpdateAsync(new TipoTelefono { Id = 1, Nombre = "Movil", Descripcion = "Nueva" });
 
-            Assert.Equal(1, afectados);
+            Assert.True(existe);
             var leida = LeerEnNuevoScope(1);
             Assert.Equal("Movil", leida.Nombre);
             Assert.Equal("Nueva", leida.Descripcion);
@@ -109,9 +109,9 @@ namespace SiMaVeh.DataAccess.Test.Repository
         [Fact]
         public async Task UpdateAsync_EntidadInexistente_NoHaceNada()
         {
-            var afectados = await repository.UpdateAsync(Nuevo(5));
+            var existe = await repository.UpdateAsync(Nuevo(5));
 
-            Assert.Equal(0, afectados);
+            Assert.False(existe);
             Assert.Null(LeerEnNuevoScope(5));
         }
 

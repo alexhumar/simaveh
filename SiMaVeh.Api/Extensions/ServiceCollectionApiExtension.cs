@@ -1,8 +1,10 @@
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.OData;
+using Microsoft.AspNetCore.OData.Formatter.Deserialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Api.Model;
 
 namespace SiMaVeh.Api.Extensions
 {
@@ -15,6 +17,7 @@ namespace SiMaVeh.Api.Extensions
         /// <summary>
         /// Registra el modelo EDM (compartido por el ruteo OData y el resto de la aplicacion, ej: UriParser),
         /// los controllers con los filtros de seguridad, OData y la validacion automatica con FluentValidation.
+        /// Los cuerpos de POST, PUT y PATCH no admiten relaciones (<see cref="DeserializadorSinRelaciones"/>).
         /// </summary>
         /// <returns>El builder de MVC, para agregar application parts (lo necesita el host de pruebas).</returns>
         public static IMvcBuilder AgregarApi(this IServiceCollection services, IEdmModel edmModel)
@@ -25,7 +28,8 @@ namespace SiMaVeh.Api.Extensions
             return services
                 //Matriz de acceso y propiedad de las entidades para los controllers OData.
                 .AddControllers(mvcOptions => mvcOptions.AgregarFiltrosSeguridad())
-                .AddOData(opciones => opciones.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel));
+                .AddOData(opciones => opciones.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel,
+                    servicios => servicios.AddSingleton<ODataResourceDeserializer, DeserializadorSinRelaciones>()));
         }
     }
 }

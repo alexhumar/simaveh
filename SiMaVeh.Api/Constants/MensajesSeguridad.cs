@@ -18,5 +18,6 @@ namespace SiMaVeh.Api.Constants
         public const string CuentaSinUsuarioVinculado = "La cuenta no está vinculada a un Usuario: pedile a un administrador que la vincule.";
         public const string RolUsuarioRequiereVinculo = "Una cuenta con rol Usuario tiene que estar vinculada a un Usuario existente o a uno nuevo.";
         public const string VinculoDoble = "Indicar un Usuario existente o uno nuevo, no ambos.";
+        public const string DemasiadosIntentos = "Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar.";
     }
 }

@@ -1,0 +1,252 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using SiMaVeh.Api.Constants;
+using SiMaVeh.Api.Test.Helpers;
+using SiMaVeh.Domain.Models;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SiMaVeh.Api.Test
+{
+    /// <summary>
+    /// Cuerpos de POST/PUT/PATCH y enlaces de $ref: los cuerpos llevan solo propiedades simples (las relaciones van por
+    /// $ref), PATCH valida la entidad resultante y un enlace de $ref tiene que apuntar al tipo de la navegacion.
+    /// </summary>
+    public class CuerposYValidacionTests
+    {
+        private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+        private const long IdMarca = 7;
+        private const long IdPais = 8;
+        private const long IdGrupo = 9;
+        private const long IdModelo = 10;
+
+        private sealed class Escenario
+        {
+            public IHost Host;
+            public HttpClient Ana, Admin;
+            public long UsuarioAna, AutoAna;
+        }
+
+        /// <summary>
+        /// Ana (Usuario) con un automovil del modelo <see cref="IdModelo"/>; una Marca, un Pais y un GrupoModelo sin marca.
+        /// El Pais tiene el mismo Id que una Marca inexistente y la Marca el de un Pais inexistente.
+        /// </summary>
+        private static async Task<Escenario> EscenarioAsync()
+        {
+            var e = new Escenario { Host = await HostDePrueba.CrearAsync() };
+            e.UsuarioAna = await e.Host.CrearUsuarioAsync("Ana");
+            e.AutoAna = await e.Host.EnDominioAsync(async ctx =>
+            {
+                var usuario = await ctx.Usuarios.SingleAsync(u => u.Id == e.UsuarioAna, Ct);
+                var modelo = new ModeloVehiculo { Id = IdModelo, Version = "Original" };
+                var auto = new Automovil { Patente = "AAA111", NumeroChasis = "CH1", AnioFabricacion = 2020 };
+                auto.Cambiar(usuario);
+                auto.Cambiar(modelo);
+                ctx.AddRange(modelo, auto,
+                    new Marca { Id = IdMarca, Nombre = "Marca" },
+                    new Pais { Id = IdPais, Nombre = "Pais" },
+                    new GrupoModelo { Id = IdGrupo, Nombre = "Grupo" });
+                await ctx.SaveChangesAsync(Ct);
+                return auto.Id;
+            });
+
+            e.Ana = await e.Host.ClienteConAsync(e.UsuarioAna, Roles.Usuario);
+            e.Admin = await e.Host.ClienteConAsync(Roles.Administrador);
+            return e;
+        }
+
+        private static string Url(string ruta) => $"/{UriConstants.PrefijoRutaOData}/{ruta}";
+
+        private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
+
+        private static StringContent Ref(string url) => Json($"{{\"@odata.id\":\"{url}\"}}");
+
+        private static Task<HttpResponseMessage> PatchAsync(HttpClient cliente, string ruta, string json) =>
+            cliente.PatchAsync(Url(ruta), Json(json), Ct);
+
+        #region PATCH valida la entidad resultante
+
+        [Fact]
+        public async Task Patch_ConValorInvalido_Responde400YNoGuarda()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await PatchAsync(e.Ana, $"Automoviles({e.AutoAna})", "{\"Patente\":\"\"}");
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Contains("Patente", await respuesta.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(HttpStatusCode.BadRequest, (await PatchAsync(e.Admin, $"Marcas({IdMarca})", "{\"Nombre\":null}")).StatusCode);
+
+            Assert.Equal("AAA111", await e.Host.EnDominioAsync(ctx => ctx.Automoviles.Where(a => a.Id == e.AutoAna).Select(a => a.Patente).SingleAsync(Ct)));
+            Assert.Equal("Marca", await e.Host.EnDominioAsync(ctx => ctx.Marcas.Where(m => m.Id == IdMarca).Select(m => m.Nombre).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Patch_Valido_SigueFuncionando()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            Assert.Equal(HttpStatusCode.NoContent, (await PatchAsync(e.Ana, $"Automoviles({e.AutoAna})", "{\"Patente\":\"BBB222\"}")).StatusCode);
+
+            Assert.Equal("BBB222", await e.Host.EnDominioAsync(ctx => ctx.Automoviles.Where(a => a.Id == e.AutoAna).Select(a => a.Patente).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Patch_DeLaClave_Responde400()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await PatchAsync(e.Admin, $"Marcas({IdMarca})", "{\"Id\":999}");
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Contains(MensajesApi.ClaveNoModificable, await respuesta.Content.ReadAsStringAsync(Ct));
+
+            Assert.True(await e.Host.EnDominioAsync(ctx => ctx.Marcas.AnyAsync(m => m.Id == IdMarca, Ct)));
+        }
+
+        #endregion
+
+        #region Los cuerpos no llevan relaciones
+
+        [Fact]
+        public async Task Post_ConRelacionAnidada_Responde400YNoCreaNada()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            //Deep insert: un Usuario no puede crear un ModeloVehiculo (catalogo de Administrador) dentro de su automovil.
+            var cuerpo = "{\"Patente\":\"NUEVA\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo\":{\"Version\":\"Colado\"}}";
+            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json(cuerpo), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Contains(string.Format(MensajesApi.RelacionEnCuerpo, nameof(Automovil.ModeloVehiculo)), await respuesta.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Automoviles.CountAsync(Ct)));
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.ModelosVehiculo.CountAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Post_ConColeccionAnidada_Responde400()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PostAsync(Url("Paises"), Json("{\"Nombre\":\"Otro\",\"Provincias\":[{\"Nombre\":\"P\"}]}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(0, await e.Host.EnDominioAsync(ctx => ctx.Provincias.CountAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Post_ConEnlaceBind_Responde400()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var cuerpo = $"{{\"Patente\":\"NUEVA\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo@odata.bind\":\"http://localhost{Url($"ModelosVehiculo({IdModelo})")}\"}}";
+            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json(cuerpo), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Automoviles.CountAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Patch_ConRelacionAnidada_Responde400YNoModificaLaRelacionada()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await PatchAsync(e.Ana, $"Automoviles({e.AutoAna})", "{\"ModeloVehiculo\":{\"Version\":\"Modificado\"}}");
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal("Original", await e.Host.EnDominioAsync(ctx => ctx.ModelosVehiculo.Where(m => m.Id == IdModelo).Select(m => m.Version).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Put_ConRelacionAnidada_Responde400()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})"),
+                Json($"{{\"Id\":{IdGrupo},\"Nombre\":\"Grupo\",\"Marca\":{{\"Nombre\":\"Nueva\"}}}}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Marcas.CountAsync(Ct)));
+        }
+
+        #endregion
+
+        #region Enlaces de $ref
+
+        [Fact]
+        public async Task Ref_ConEnlaceAOtroEntitySet_Responde400YNoCambiaLaRelacion()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            //El Pais tiene el Id de una Marca inexistente, y viceversa: se prueban los dos sentidos.
+            var aPais = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{Url($"Paises({IdMarca})")}"), Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, aPais.StatusCode);
+
+            await e.Host.EnDominioAsync(async ctx =>
+            {
+                ctx.Add(new Pais { Id = IdMarca, Nombre = "Pais con el Id de la marca" });
+                await ctx.SaveChangesAsync(Ct);
+                return true;
+            });
+            var otraVez = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{Url($"Paises({IdMarca})")}"), Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, otraVez.StatusCode);
+
+            Assert.Null(await e.Host.EnDominioAsync(ctx => ctx.GruposModelo.Where(g => g.Id == IdGrupo).Select(g => g.Marca).SingleAsync(Ct)));
+        }
+
+        [Theory]
+        [InlineData("/simaveh/Marcas")]
+        [InlineData("/otro/prefijo")]
+        [InlineData("/simaveh/NoExiste(1)")]
+        public async Task Ref_ConEnlaceInvalido_Responde400(string ruta)
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{ruta}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+        }
+
+        [Fact]
+        public async Task Ref_ConEnlaceValido_SigueFuncionando()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{Url($"Marcas({IdMarca})")}"), Ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+            Assert.Equal(IdMarca, await e.Host.EnDominioAsync(ctx => ctx.GruposModelo.Where(g => g.Id == IdGrupo).Select(g => g.Marca.Id).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Ref_UsuarioConEnlaceInvalido_NoDa500()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            //Los enlaces los lee tambien el filtro de propiedad, antes de la accion.
+            var aPersona = await e.Ana.PutAsync(Url($"Automoviles({e.AutoAna})/Usuario/$ref"), Ref($"http://localhost{Url("Usuarios")}"), Ct);
+            var aTelefono = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos/$ref"), Ref($"http://localhost{Url("Telefonos")}"), Ct);
+
+            Assert.Equal(HttpStatusCode.NotFound, aPersona.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, aTelefono.StatusCode);
+        }
+
+        #endregion
+    }
+}

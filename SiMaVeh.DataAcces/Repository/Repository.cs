@@ -46,15 +46,18 @@ namespace SiMaVeh.DataAccess.Repository
         }
 
         /// <inheritdoc/>
-        public async Task<int> UpdateAsync(TBe element)
+        public async Task<bool> UpdateAsync(TBe element)
         {
             var entity = await FindAsync(element.Id);
-            if (entity != null)
+            if (entity == null)
             {
-                context.Entry(entity).CurrentValues.SetValues(element);
+                return false;
             }
 
-            return await SaveChangesAsync();
+            context.Entry(entity).CurrentValues.SetValues(element);
+            await SaveChangesAsync();
+
+            return true;
         }
 
         /// <inheritdoc/>

@@ -32,7 +32,7 @@ Antes de atender pedidos, la API:
 2. Aplica las migraciones pendientes de identidad.
 3. Crea los roles `Administrador` y `Usuario` si no existen.
 4. Crea la cuenta inicial `admin` / `admin` si no hay ningún administrador ([05](05-seguridad.md#cuenta-inicial)).
-5. Valida la configuración del token. Sin una clave JWT válida, fuera de desarrollo, la API no arranca.
+5. Valida la configuración del token y la del límite de intentos de login. Sin una clave JWT válida, fuera de desarrollo, o con un límite inválido, la API no arranca.
 
 Con una base vacía, el primer arranque deja el sistema listo para usar.
 
@@ -45,15 +45,17 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | `Jwt:Emisor`, `Jwt:Audiencia` | Por defecto `SiMaVeh` | Opcional |
 | `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |
 | `AdministradorInicial:Usuario` / `:Password` | Por defecto `admin` / `admin` | Opcional |
+| `LimiteLogin:Intentos` / `:VentanaSegundos` | Intentos de login por IP en cada ventana. Por defecto 10 por cada 60 segundos ([05](05-seguridad.md#login)) | Opcional |
 
 ## Logs
 
 - NLog, en dos destinos:
-  - `c:\Logs\SiMaVeh\SMV_LogFile.log`: todo.
-  - `c:\Logs\SiMaVeh\SMV_OWN_LogFile.log`: todo, sin el detalle informativo de Microsoft.
+  - `c:\Logs\SiMaVeh\SMV_LogFile.log`: los logs propios, de cualquier nivel, y los de Microsoft y System desde Info.
+  - `c:\Logs\SiMaVeh\SMV_OWN_LogFile.log`: lo mismo, sin el detalle informativo de Microsoft.
+- Los logs Debug y Trace de Microsoft y System (por ejemplo, cada consulta de EF Core) se descartan.
 - El destino en la tabla `Log` de la base se quitó en la 0.11.0: dependía de un proveedor MySQL que no estaba instalado, y la tabla no la creaban las migraciones.
 - Al arrancar se registra la versión de la aplicación.
-- Los errores no controlados se registran y el cliente recibe un 500 genérico ([04](04-api-odata.md#errores)).
+- Los errores no controlados se registran y el cliente recibe un 500 genérico, en JSON ([04](04-api-odata.md#errores)). Los pedidos que corta el cliente se registran como información, no como error.
 
 ## Ambientes
 

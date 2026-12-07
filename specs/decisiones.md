@@ -4,6 +4,18 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-05 — Revisión final de la API (API 0.11.0)
+
+En la revisión general aparecieron tres defectos, que se corrigen, y cuatro mejoras, que el usuario eligió incluir.
+
+- **Los cuerpos no admiten relaciones** (corrección). OData 8 deserializa entidades anidadas y enlaces `@odata.bind`. Con eso, un Usuario podía crear un `ModeloVehiculo` dentro de su automóvil, o modificar uno compartido con un PATCH anidado, sin pasar por la matriz de acceso ni por los validadores. Ahora esos cuerpos responden 400. Así se cumple lo decidido en 2019: las relaciones van por `$ref`. Se rechazan al deserializar, en un solo lugar, en lugar de controlarlo en cada acción.
+- **PATCH valida la entidad resultante** (corrección). La validación automática veía el `Delta`, que no tiene validador, y aceptaba cualquier valor (por ejemplo, una patente vacía). Tampoco se puede cambiar el `Id` (antes respondía 500).
+- **Los enlaces de `$ref` se verifican** (corrección). Antes se tomaba la clave sin mirar el entity set: un enlace a `Paises(1)` asignaba la Marca 1. Un enlace mal formado o sin clave respondía 500. Ahora los dos casos responden 400.
+- **500 en JSON** (mejora elegida por el usuario): con el mismo formato que los demás errores (lista de mensajes). Las cancelaciones del cliente no se registran como error.
+- **Límite de intentos de login por IP** (mejora elegida por el usuario): 10 por minuto, configurable. Sin límite, cualquiera podía bloquear la cuenta del administrador indefinidamente con 5 intentos fallidos cada 5 minutos.
+- **Logs de Microsoft desde Info** (mejora elegida por el usuario): el archivo general registraba cada consulta de EF Core y el detalle interno de ASP.NET Core.
+- **Limpieza** (mejora elegida por el usuario): se quitaron constantes y métodos sin uso, y PUT busca la entidad una sola vez.
+
 ## 2026-12-05 — .NET 10 y PostgreSQL (API 0.11.0)
 
 - **.NET 10 (LTS)** (pedido del usuario). .NET 8 y .NET 9 quedaron sin soporte el 10/11/2026. .NET 10 tiene soporte hasta noviembre de 2028; .NET 11 es de soporte estándar (STS).
