@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using SiMaVeh.Api.Constants;
 using System;
 using System.Threading.Tasks;
@@ -13,6 +15,8 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
     /// <remarks>
     /// - Si el cliente corto el pedido, no es un error de la API: se registra como informacion y no se responde nada.
     /// - Si la respuesta ya empezo a enviarse, no se puede reemplazar: se registra y se relanza (el servidor corta la conexion).
+    /// - Si la base rechaza el cambio por una clave foranea (por ejemplo, borrar una Marca que tiene grupos de modelo), es un
+    ///   error del pedido: responde 409 con <see cref="MensajesApi.RegistroEnUso"/>.
     /// </remarks>
     public class ResponseExceptionMiddleware(RequestDelegate next,
         ILogger<ResponseExceptionMiddleware> logger)
@@ -35,14 +39,29 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
                 logger.LogError(e, "Error SiMaVeh con la respuesta ya iniciada: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
                 throw;
             }
+            catch (DbUpdateException e) when (EsViolacionDeClaveForanea(e))
+            {
+                logger.LogInformation("Cambio rechazado por una clave foranea ({Restriccion}): {Metodo} {Ruta}",
+                    ((PostgresException)e.InnerException).ConstraintName, context.Request.Method, context.Request.Path);
+
+                await ResponderAsync(context, StatusCodes.Status409Conflict, MensajesApi.RegistroEnUso);
+            }
             catch (Exception e)
             {
                 logger.LogError(e, "Error SiMaVeh: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
 
-                context.Response.Clear();
-                context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-                await context.Response.WriteAsJsonAsync(new[] { MensajesApi.ErrorInesperado });
+                await ResponderAsync(context, StatusCodes.Status500InternalServerError, MensajesApi.ErrorInesperado);
             }
+        }
+
+        private static bool EsViolacionDeClaveForanea(DbUpdateException e) =>
+            e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
+
+        private static async Task ResponderAsync(HttpContext context, int status, string mensaje)
+        {
+            context.Response.Clear();
+            context.Response.StatusCode = status;
+            await context.Response.WriteAsJsonAsync(new[] { mensaje });
         }
     }
 }

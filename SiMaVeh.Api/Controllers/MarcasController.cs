@@ -59,9 +59,9 @@ namespace SiMaVeh.Api.Controllers
         public async Task<IActionResult> CreateRef([FromODataUri] long key, string navigationProperty, [FromBody] Uri link)
         {
             var resultado = HttpStatusCode.NotImplemented;
-            var categoriaMarcaCollectionName = entityTypeGetter.GetCollectionNameAsString<CategoriaMarca, long>();
 
-            if (navigationProperty.Equals(categoriaMarcaCollectionName))
+            //La navegacion se llama Categorias, no como su entity set (CategoriasMarca).
+            if (navigationProperty.Equals(EntityProperty.Categorias))
             {
                 resultado = await relatedEntityAdder.TryAddRelatedEntityAsync<Marca, long, CategoriaMarca, long>(Request, key, link);
             }
