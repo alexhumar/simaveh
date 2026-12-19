@@ -6,7 +6,7 @@
 - En desarrollo inicial (`0.y.z`):
   - **MINOR** para funcionalidad nueva o cambios de contrato.
   - **PATCH** para correcciones.
-- Al publicar una versión se crea el tag `SMV_<MAYOR>.<MENOR>`, con `.<PARCHE>` si no es 0 (por ejemplo `SMV_0.10.1`).
+- Publicar una versión es pasarla de `develop` a `main` con un PR desde la rama `merge-develop-main-<versión>`, y crear el tag `SMV_<MAYOR>.<MENOR>.<PARCHE>` (por ejemplo `SMV_0.12.0`) sobre el commit de ese merge. Hasta la 0.7 los tags no llevaban el parche. Lo automatiza el skill `publicar-version`.
 - El front indica qué versión mínima de la API necesita (en sus specs y su README).
 
 ## Historial
