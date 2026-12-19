@@ -16,8 +16,8 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.OData.Core" Version="8.4.4" />
-    <PackageReference Include="Microsoft.OpenApi" Version="1.6.31" />
-    <PackageReference Include="Microsoft.OpenApi.OData" Version="1.7.6" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.12.2" />
+    <PackageReference Include="Microsoft.OpenApi.OData" Version="2.2.1" />
     <PackageReference Include="NLog" Version="6.2.2" />
     <PackageReference Include="NLog.Web.AspNetCore" Version="6.2.2" />
     <PackageReference Include="Microsoft.AspNetCore.OData" Version="9.5.0" />

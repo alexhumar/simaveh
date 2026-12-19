@@ -6,9 +6,6 @@ using Microsoft.OData.Edm;
 using Microsoft.OData.ModelBuilder;
 using Microsoft.OData.ModelBuilder.Config;
 using Microsoft.OpenApi;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Extensions;
-using Microsoft.OpenApi.Models;
 using Microsoft.OpenApi.OData;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
@@ -18,8 +15,12 @@ using SiMaVeh.Api.Seguridad.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace SiMaVeh.Api.Contrato
@@ -44,6 +45,8 @@ namespace SiMaVeh.Api.Contrato
         private const string TagMetadata = "Metadata";
 
         private static readonly string Prefijo = UriConstants.PrefijoRutaOData;
+        //Orden en que se publican las operaciones de cada path.
+        private static readonly HttpMethod[] OrdenMetodos = [HttpMethod.Get, HttpMethod.Put, HttpMethod.Post, HttpMethod.Delete, HttpMethod.Patch];
         private static readonly string[] OpcionesDeConsulta = ["top", "skip", "count", "filter", "search"];
 
         private readonly IEdmModel edmModel;
@@ -79,8 +82,8 @@ namespace SiMaVeh.Api.Contrato
             this.autenticacion = autenticacion;
             this.proximosMantenimientos = proximosMantenimientos;
             documento = new(Generar);
-            json = new(() => Documento.SerializeAsJson(OpenApiSpecVersion.OpenApi3_0));
-            yaml = new(() => Documento.SerializeAsYaml(OpenApiSpecVersion.OpenApi3_0));
+            json = new(() => Serializar(texto => new OpenApiJsonWriter(texto)));
+            yaml = new(() => Serializar(texto => new OpenApiYamlWriter(texto)));
         }
 
         /// <inheritdoc/>
@@ -92,9 +95,16 @@ namespace SiMaVeh.Api.Contrato
         /// <inheritdoc/>
         public string ComoYaml() => yaml.Value;
 
+        private string Serializar(Func<TextWriter, IOpenApiWriter> crearEscritor)
+        {
+            using var texto = new StringWriter(CultureInfo.InvariantCulture);
+            Documento.SerializeAsV3(crearEscritor(texto));
+            return texto.ToString();
+        }
+
         #region Generacion
 
-        private sealed record RutaRegistrada(string Plantilla, OperationType Metodo, ControllerActionDescriptor Accion);
+        private sealed record RutaRegistrada(string Plantilla, HttpMethod Metodo, ControllerActionDescriptor Accion);
 
         private enum TipoRuta { Recurso, DocumentoDeServicio, Metadata }
 
@@ -123,10 +133,12 @@ namespace SiMaVeh.Api.Contrato
 
             convertido.Components.Schemas[EsquemaErroresValidacion] = new OpenApiSchema
             {
-                Type = "array",
-                Items = new OpenApiSchema { Type = "string" },
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema { Type = JsonSchemaType.String },
                 Description = "Mensajes de error de validacion de la entidad."
             };
+
+            DescribirNavegacionesOpcionales(convertido.Components.Schemas.Values);
 
             var pathsConvertidos = convertido.Paths.ToDictionary(p => Normalizar(p.Key), p => p.Value);
 
@@ -162,7 +174,7 @@ namespace SiMaVeh.Api.Contrato
 
                 if (!resultado.Paths.TryGetValue(analizada.Path, out var item))
                 {
-                    resultado.Paths[analizada.Path] = item = new OpenApiPathItem();
+                    resultado.Paths[analizada.Path] = item = new OpenApiPathItem { Operations = [] };
                 }
 
                 item.Operations[ruta.Metodo] = operacion;
@@ -172,6 +184,10 @@ namespace SiMaVeh.Api.Contrato
             seguridad.AgregarEsquema(resultado);
             autenticacion.Agregar(resultado);
             proximosMantenimientos.Agregar(resultado);
+
+            //Las referencias ($ref, seguridad) se resuelven contra los componentes registrados del documento.
+            resultado.RegisterComponents();
+            resultado.SetReferenceHostDocument();
 
             return resultado;
         }
@@ -201,7 +217,7 @@ namespace SiMaVeh.Api.Contrato
                 .GroupBy(r => (r.Plantilla, r.Metodo))
                 .Select(g => g.First())
                 .OrderBy(r => r.Plantilla, StringComparer.Ordinal)
-                .ThenBy(r => r.Metodo);
+                .ThenBy(r => Array.IndexOf(OrdenMetodos, r.Metodo));
         }
 
         //OData registra cada ruta con clave dos veces: Provincias({key}) y Provincias/{key}. Se documenta la primera.
@@ -213,11 +229,11 @@ namespace SiMaVeh.Api.Contrato
             && accion.MethodInfo.DeclaringType is { IsGenericType: true } tipo
             && tipo.GetGenericTypeDefinition() == typeof(GenericController<,>);
 
-        private static IEnumerable<OperationType> Metodos(ControllerActionDescriptor accion) =>
+        private static IEnumerable<HttpMethod> Metodos(ControllerActionDescriptor accion) =>
             accion.EndpointMetadata.OfType<HttpMethodMetadata>()
                 .SelectMany(m => m.HttpMethods)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Select(m => Enum.Parse<OperationType>(m, ignoreCase: true));
+                .Select(m => HttpMethod.Parse(m));
 
         private static string Normalizar(string path) => Regex.Replace(path, @"\{[^}]*\}", "{}");
 
@@ -285,13 +301,13 @@ namespace SiMaVeh.Api.Contrato
 
         #region Operaciones armadas a partir del modelo EDM
 
-        private static OpenApiOperation Sintetizar(RutaAnalizada ruta, OperationType metodo, OpenApiDocument convertido)
+        private static OpenApiOperation Sintetizar(RutaAnalizada ruta, HttpMethod metodo, OpenApiDocument convertido)
         {
-            if (ruta.Tipo == TipoRuta.Metadata && metodo == OperationType.Get)
+            if (ruta.Tipo == TipoRuta.Metadata && metodo == HttpMethod.Get)
             {
                 return new OpenApiOperation
                 {
-                    Tags = [new OpenApiTag { Name = TagMetadata }],
+                    Tags = new HashSet<OpenApiTagReference> { new(TagMetadata) },
                     OperationId = "Metadata.GetMetadata",
                     Summary = "Contrato OData completo (CSDL): entidades, propiedades, claves y relaciones.",
                     Responses = new OpenApiResponses
@@ -299,20 +315,20 @@ namespace SiMaVeh.Api.Contrato
                         ["200"] = new OpenApiResponse
                         {
                             Description = "Documento CSDL. Con $format=json se obtiene en JSON.",
-                            Content = new Dictionary<string, OpenApiMediaType> { ["application/xml"] = new() { Schema = new OpenApiSchema { Type = "string" } } }
+                            Content = new Dictionary<string, OpenApiMediaType> { ["application/xml"] = new() { Schema = new OpenApiSchema { Type = JsonSchemaType.String } } }
                         }
                     }
                 };
             }
 
-            if (ruta.Tipo == TipoRuta.DocumentoDeServicio && metodo == OperationType.Get)
+            if (ruta.Tipo == TipoRuta.DocumentoDeServicio && metodo == HttpMethod.Get)
             {
                 return new OpenApiOperation
                 {
-                    Tags = [new OpenApiTag { Name = TagMetadata }],
+                    Tags = new HashSet<OpenApiTagReference> { new(TagMetadata) },
                     OperationId = "Metadata.GetDocumentoDeServicio",
                     Summary = "Documento de servicio OData: lista de colecciones (entity sets) disponibles.",
-                    Responses = new OpenApiResponses { ["200"] = Json("Colecciones disponibles.", new OpenApiSchema { Type = "object" }) }
+                    Responses = new OpenApiResponses { ["200"] = Json("Colecciones disponibles.", new OpenApiSchema { Type = JsonSchemaType.Object }) }
                 };
             }
 
@@ -336,7 +352,7 @@ namespace SiMaVeh.Api.Contrato
 
             var esEntidad = ruta.ConClave && ruta.Propiedad == null && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null;
 
-            if (esEntidad && metodo == OperationType.Put)
+            if (esEntidad && metodo == HttpMethod.Put)
             {
                 operacion.OperationId = Id(ruta, $"Replace{nombre}");
                 operacion.Summary = $"Reemplaza un/a {nombre} existente (todas sus propiedades).";
@@ -345,7 +361,7 @@ namespace SiMaVeh.Api.Contrato
                 return operacion;
             }
 
-            if (ruta.Propiedad != null && metodo == OperationType.Get)
+            if (ruta.Propiedad != null && metodo == HttpMethod.Get)
             {
                 var propiedad = ruta.Propiedad.Name;
                 if (ruta.Sufijo == "$value")
@@ -355,7 +371,7 @@ namespace SiMaVeh.Api.Contrato
                     operacion.Responses["200"] = new OpenApiResponse
                     {
                         Description = "Valor de la propiedad en texto plano.",
-                        Content = new Dictionary<string, OpenApiMediaType> { ["text/plain"] = new() { Schema = new OpenApiSchema { Type = "string" } } }
+                        Content = new Dictionary<string, OpenApiMediaType> { ["text/plain"] = new() { Schema = new OpenApiSchema { Type = JsonSchemaType.String } } }
                     };
                     return operacion;
                 }
@@ -364,13 +380,13 @@ namespace SiMaVeh.Api.Contrato
                 operacion.Summary = $"Obtiene la propiedad {propiedad}.";
                 operacion.Responses["200"] = Json("Valor de la propiedad.", new OpenApiSchema
                 {
-                    Type = "object",
-                    Properties = new Dictionary<string, OpenApiSchema> { ["value"] = EsquemaDe(ruta.Propiedad.Type) }
+                    Type = JsonSchemaType.Object,
+                    Properties = new Dictionary<string, IOpenApiSchema> { ["value"] = EsquemaDe(ruta.Propiedad.Type) }
                 });
                 return operacion;
             }
 
-            if (ruta.Navegacion != null && metodo == OperationType.Get)
+            if (ruta.Navegacion != null && metodo == HttpMethod.Get)
             {
                 var navegacion = ruta.Navegacion.Name;
                 var destino = ruta.Navegacion.ToEntityType().FullName();
@@ -382,7 +398,7 @@ namespace SiMaVeh.Api.Contrato
                 return operacion;
             }
 
-            if (ruta.Navegacion != null && ruta.Navegacion.Type.IsCollection() && ruta.Sufijo == null && metodo == OperationType.Post)
+            if (ruta.Navegacion != null && ruta.Navegacion.Type.IsCollection() && ruta.Sufijo == null && metodo == HttpMethod.Post)
             {
                 //Alta desde el padre: el hijo se crea ya vinculado (ej. POST /Automoviles(1)/ServiciosReparadores).
                 var navegacion = ruta.Navegacion.Name;
@@ -397,7 +413,7 @@ namespace SiMaVeh.Api.Contrato
             if (ruta.NavegacionParametrica && ruta.Sufijo == "$ref")
             {
                 //CreateRef: POST agrega a una coleccion, PUT cambia una navegacion simple. DeleteRef quita de una coleccion.
-                var deColeccion = metodo != OperationType.Put;
+                var deColeccion = metodo != HttpMethod.Put;
                 var navegaciones = ruta.Entidad.NavigationProperties().Where(n => n.Type.IsCollection() == deColeccion).Select(n => n.Name).OrderBy(n => n).ToList();
                 if (navegaciones.Count == 0)
                 {
@@ -410,10 +426,10 @@ namespace SiMaVeh.Api.Contrato
                     In = ParameterLocation.Path,
                     Required = true,
                     Description = deColeccion ? "Navegacion de coleccion." : "Navegacion simple.",
-                    Schema = new OpenApiSchema { Type = "string", Enum = navegaciones.Select(n => (IOpenApiAny)new OpenApiString(n)).ToList() }
+                    Schema = new OpenApiSchema { Type = JsonSchemaType.String, Enum = [.. navegaciones.Select(n => (JsonNode)n)] }
                 });
 
-                if (metodo == OperationType.Delete)
+                if (metodo == HttpMethod.Delete)
                 {
                     operacion.OperationId = Id(ruta, "DeleteRef");
                     operacion.Summary = $"Quita una entidad relacionada de una coleccion de {nombre}.";
@@ -423,16 +439,16 @@ namespace SiMaVeh.Api.Contrato
                         In = ParameterLocation.Path,
                         Required = true,
                         Description = "Clave de la entidad relacionada que se quita.",
-                        Schema = new OpenApiSchema { Type = "string" }
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.String }
                     });
                 }
                 else
                 {
-                    operacion.OperationId = Id(ruta, metodo == OperationType.Post ? "CreateRef" : "UpdateRef");
-                    operacion.Summary = metodo == OperationType.Post
+                    operacion.OperationId = Id(ruta, metodo == HttpMethod.Post ? "CreateRef" : "UpdateRef");
+                    operacion.Summary = metodo == HttpMethod.Post
                         ? $"Agrega una entidad existente a una coleccion de {nombre}."
                         : $"Cambia la entidad relacionada de una navegacion simple de {nombre}.";
-                    operacion.RequestBody = Cuerpo("Referencia a la entidad relacionada.", RefEsquema(metodo == OperationType.Post ? "ReferenceCreate" : "ReferenceUpdate"));
+                    operacion.RequestBody = Cuerpo("Referencia a la entidad relacionada.", RefEsquema(metodo == HttpMethod.Post ? "ReferenceCreate" : "ReferenceUpdate"));
                     operacion.Responses["400"] = new OpenApiResponse { Description = "Falta la referencia o el verbo no corresponde a la navegacion." };
                 }
 
@@ -467,7 +483,13 @@ namespace SiMaVeh.Api.Contrato
                 QuitarParametros(operacion, n => n == "$expand");
             }
 
-            var modificaEntidad = registrada.Metodo is OperationType.Post or OperationType.Put or OperationType.Patch
+            //La conversion marca como opcional el cuerpo de las entidades sin propiedades obligatorias: la API siempre lo exige.
+            if (operacion.RequestBody is OpenApiRequestBody cuerpo)
+            {
+                cuerpo.Required = true;
+            }
+
+            var modificaEntidad = (registrada.Metodo == HttpMethod.Post || registrada.Metodo == HttpMethod.Put || registrada.Metodo == HttpMethod.Patch)
                 && ruta.Tipo == TipoRuta.Recurso && ruta.Sufijo == null && !ruta.NavegacionParametrica;
             if (modificaEntidad)
             {
@@ -481,13 +503,36 @@ namespace SiMaVeh.Api.Contrato
         }
 
         /// <summary>
+        /// Describe las navegaciones simples que pueden estar vacias como anyOf de la entidad y un objeto nullable.
+        /// </summary>
+        /// <remarks>
+        /// La conversion usa el tipo "null", que no existe en OpenAPI 3.0 y se publicaria como enum: [null]; los generadores
+        /// de clientes no reconocen esa forma (entre ellos, openapi/transform.ts de simaveh-ui).
+        /// </remarks>
+        private static void DescribirNavegacionesOpcionales(IEnumerable<IOpenApiSchema> esquemas)
+        {
+            foreach (var esquema in esquemas.OfType<OpenApiSchema>())
+            {
+                DescribirNavegacionesOpcionales(esquema.AllOf ?? []);
+
+                foreach (var opcion in (esquema.Properties?.Values ?? []).SelectMany(p => p.AnyOf ?? []).OfType<OpenApiSchema>())
+                {
+                    if (opcion.Type == JsonSchemaType.Null)
+                    {
+                        opcion.Type = JsonSchemaType.Object | JsonSchemaType.Null;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
         /// Todas las operaciones OData requieren una cuenta autenticada; las de escritura, ademas, uno de los roles de la matriz de acceso.
         /// </summary>
-        private void AplicarSeguridad(OpenApiOperation operacion, RutaAnalizada ruta, OperationType metodo)
+        private void AplicarSeguridad(OpenApiOperation operacion, RutaAnalizada ruta, HttpMethod metodo)
         {
             seguridad.RequiereAutenticacion(operacion);
 
-            if (ruta.Conjunto != null && metodo is OperationType.Post or OperationType.Put or OperationType.Patch or OperationType.Delete)
+            if (ruta.Conjunto != null && metodo != HttpMethod.Get)
             {
                 var (operacionEntidad, navegacion) = OperacionDe(ruta, metodo);
                 seguridad.RequiereRoles(operacion, politicaAcceso.Roles(operacionEntidad, ruta.Conjunto.Name, navegacion));
@@ -497,22 +542,26 @@ namespace SiMaVeh.Api.Contrato
         /// <summary>
         /// Operacion de la matriz de acceso para una ruta de escritura (la misma clasificacion que FiltroAccesoEntidades).
         /// </summary>
-        private static (OperacionEntidad Operacion, string Navegacion) OperacionDe(RutaAnalizada ruta, OperationType metodo)
+        private static (OperacionEntidad Operacion, string Navegacion) OperacionDe(RutaAnalizada ruta, HttpMethod metodo)
         {
             var esEntidad = ruta.ConClave && ruta.Propiedad == null && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null;
 
-            return metodo switch
+            if (metodo == HttpMethod.Post && ruta.Navegacion != null && ruta.Sufijo == null)
             {
-                OperationType.Post when ruta.Navegacion != null && ruta.Sufijo == null => (OperacionEntidad.AltaDesdePadre, ruta.Navegacion.Name),
-                OperationType.Post when !ruta.ConClave && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null => (OperacionEntidad.Alta, null),
-                OperationType.Delete when esEntidad => (OperacionEntidad.Baja, null),
-                _ => (OperacionEntidad.Modificacion, null)
-            };
+                return (OperacionEntidad.AltaDesdePadre, ruta.Navegacion.Name);
+            }
+
+            if (metodo == HttpMethod.Post && !ruta.ConClave && ruta.Navegacion == null && !ruta.NavegacionParametrica && ruta.Sufijo == null)
+            {
+                return (OperacionEntidad.Alta, null);
+            }
+
+            return (metodo == HttpMethod.Delete && esEntidad ? OperacionEntidad.Baja : OperacionEntidad.Modificacion, null);
         }
 
         private static void QuitarParametros(OpenApiOperation operacion, Func<string, bool> criterio)
         {
-            foreach (var parametro in operacion.Parameters.Where(p => criterio(p.Reference?.Id ?? p.Name)).ToList())
+            foreach (var parametro in operacion.Parameters.Where(p => criterio((p as OpenApiParameterReference)?.Reference.Id ?? p.Name)).ToList())
             {
                 operacion.Parameters.Remove(parametro);
             }
@@ -528,23 +577,23 @@ namespace SiMaVeh.Api.Contrato
         {
             resultado.Paths["/version"] = new OpenApiPathItem
             {
-                Operations =
+                Operations = new()
                 {
-                    [OperationType.Get] = new OpenApiOperation
+                    [HttpMethod.Get] = new OpenApiOperation
                     {
-                        Tags = [new OpenApiTag { Name = "Version" }],
+                        Tags = new HashSet<OpenApiTagReference> { new("Version") },
                         OperationId = "Version.GetVersion",
                         Summary = "Version de la aplicacion.",
                         Responses = new OpenApiResponses
                         {
                             ["200"] = Json("Version de la aplicacion.", new OpenApiSchema
                             {
-                                Type = "object",
-                                Properties = new Dictionary<string, OpenApiSchema>
+                                Type = JsonSchemaType.Object,
+                                Properties = new Dictionary<string, IOpenApiSchema>
                                 {
-                                    ["aplicacion"] = new() { Type = "string" },
-                                    ["version"] = new() { Type = "string", Description = "Version SemVer, por ejemplo 0.8.0." },
-                                    ["build"] = new() { Type = "string", Description = "Version con el hash del commit." }
+                                    ["aplicacion"] = new OpenApiSchema { Type = JsonSchemaType.String },
+                                    ["version"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Version SemVer, por ejemplo 0.8.0." },
+                                    ["build"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Version con el hash del commit." }
                                 }
                             })
                         }
@@ -559,17 +608,17 @@ namespace SiMaVeh.Api.Contrato
 
         private static string Id(RutaAnalizada ruta, string accion) => $"{ruta.Conjunto.Name}.{ruta.Entidad.Name}.{accion}";
 
-        private static IList<OpenApiTag> TagsDe(IEdmEntitySet conjunto, OpenApiDocument convertido) =>
+        private static ISet<OpenApiTagReference> TagsDe(IEdmEntitySet conjunto, OpenApiDocument convertido) =>
             convertido.Paths.TryGetValue($"/{Prefijo}/{conjunto.Name}", out var item) && item.Operations.Count > 0
                 ? item.Operations.Values.First().Tags
-                : [new OpenApiTag { Name = conjunto.Name }];
+                : new HashSet<OpenApiTagReference> { new(conjunto.Name) };
 
-        private static OpenApiParameter ParametroClave(RutaAnalizada ruta, OpenApiDocument convertido)
+        private static IOpenApiParameter ParametroClave(RutaAnalizada ruta, OpenApiDocument convertido)
         {
             var clave = ruta.Entidad.Key().Single();
             var pathEntidad = $"/{Prefijo}/{ruta.Conjunto.Name}({{{clave.Name}}})";
             var parametroConvertido = convertido.Paths.TryGetValue(pathEntidad, out var item)
-                ? item.Operations.Values.SelectMany(o => o.Parameters).FirstOrDefault(p => p.In == ParameterLocation.Path)
+                ? item.Operations.Values.SelectMany(o => o.Parameters ?? []).FirstOrDefault(p => p.In == ParameterLocation.Path)
                 : null;
 
             return parametroConvertido ?? new OpenApiParameter
@@ -581,7 +630,7 @@ namespace SiMaVeh.Api.Contrato
             };
         }
 
-        private static OpenApiSchema EsquemaDe(IEdmTypeReference tipo)
+        private static IOpenApiSchema EsquemaDe(IEdmTypeReference tipo)
         {
             if (tipo.IsEnum())
             {
@@ -590,31 +639,34 @@ namespace SiMaVeh.Api.Contrato
 
             var esquema = tipo.PrimitiveKind() switch
             {
-                EdmPrimitiveTypeKind.Int16 or EdmPrimitiveTypeKind.Int32 => new OpenApiSchema { Type = "integer", Format = "int32" },
-                EdmPrimitiveTypeKind.Int64 => new OpenApiSchema { Type = "number", Format = "int64" },
-                EdmPrimitiveTypeKind.Decimal => new OpenApiSchema { Type = "number", Format = "decimal" },
-                EdmPrimitiveTypeKind.Double => new OpenApiSchema { Type = "number", Format = "double" },
-                EdmPrimitiveTypeKind.Boolean => new OpenApiSchema { Type = "boolean" },
-                EdmPrimitiveTypeKind.DateTimeOffset => new OpenApiSchema { Type = "string", Format = "date-time" },
-                EdmPrimitiveTypeKind.Date => new OpenApiSchema { Type = "string", Format = "date" },
-                _ => new OpenApiSchema { Type = "string" }
+                EdmPrimitiveTypeKind.Int16 or EdmPrimitiveTypeKind.Int32 => new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+                EdmPrimitiveTypeKind.Int64 => new OpenApiSchema { Type = JsonSchemaType.Number, Format = "int64" },
+                EdmPrimitiveTypeKind.Decimal => new OpenApiSchema { Type = JsonSchemaType.Number, Format = "decimal" },
+                EdmPrimitiveTypeKind.Double => new OpenApiSchema { Type = JsonSchemaType.Number, Format = "double" },
+                EdmPrimitiveTypeKind.Boolean => new OpenApiSchema { Type = JsonSchemaType.Boolean },
+                EdmPrimitiveTypeKind.DateTimeOffset => new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
+                EdmPrimitiveTypeKind.Date => new OpenApiSchema { Type = JsonSchemaType.String, Format = "date" },
+                _ => new OpenApiSchema { Type = JsonSchemaType.String }
             };
-            esquema.Nullable = tipo.IsNullable;
+            if (tipo.IsNullable)
+            {
+                esquema.Type |= JsonSchemaType.Null;
+            }
 
             return esquema;
         }
 
-        private static OpenApiSchema RefEsquema(string id) => new() { Reference = new OpenApiReference { Type = ReferenceType.Schema, Id = id } };
+        private static OpenApiSchemaReference RefEsquema(string id) => new(id);
 
-        private static OpenApiResponse RespuestaRef(string id) => new() { Reference = new OpenApiReference { Type = ReferenceType.Response, Id = id } };
+        private static OpenApiResponseReference RespuestaRef(string id) => new(id);
 
-        private static OpenApiResponse Json(string descripcion, OpenApiSchema esquema) => new()
+        private static OpenApiResponse Json(string descripcion, IOpenApiSchema esquema) => new()
         {
             Description = descripcion,
             Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = esquema } }
         };
 
-        private static OpenApiRequestBody Cuerpo(string descripcion, OpenApiSchema esquema) => new()
+        private static OpenApiRequestBody Cuerpo(string descripcion, IOpenApiSchema esquema) => new()
         {
             Required = true,
             Description = descripcion,
