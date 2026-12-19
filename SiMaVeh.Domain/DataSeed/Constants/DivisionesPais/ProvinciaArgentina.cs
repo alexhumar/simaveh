@@ -26,6 +26,11 @@
         public const string Chubut = "Chubut";
 
         /// <summary>
+        /// Ciudad Autónoma de Buenos Aires
+        /// </summary>
+        public const string CiudadAutonomaDeBuenosAires = "Ciudad Autónoma de Buenos Aires";
+
+        /// <summary>
         /// Córdoba
         /// </summary>
         public const string Cordoba = "Córdoba";

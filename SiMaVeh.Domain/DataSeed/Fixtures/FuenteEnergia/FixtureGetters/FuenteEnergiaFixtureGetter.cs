@@ -46,9 +46,11 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.FuenteEnergia.FixtureGetters
 
         private void Initialize()
         {
+            var marcaAncap = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.ANCAP);
             var marcaAxion = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.Axion);
             var marcaNoEspecificada = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.NoEspecificada);
             var marcaPetrobras = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.Petrobras);
+            var marcaPuma = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.Puma);
             var marcaShell = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.Shell);
             var marcaYPF = marcaFixtureGetter.FindByNombre(Constants.Marcas.Marca.YPF);
 
@@ -84,6 +86,14 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.FuenteEnergia.FixtureGetters
             fuentesEnergia.Add(datosEntidadBuilder.Build(25, Constants.FuentesEnergia.FuenteEnergia.UltraDiesel, marcaYPF, tipoFuenteEnergiaPetroleo));
             fuentesEnergia.Add(datosEntidadBuilder.Build(26, Constants.FuentesEnergia.FuenteEnergia.VPowerDiesel, marcaShell, tipoFuenteEnergiaPetroleo));
             fuentesEnergia.Add(datosEntidadBuilder.Build(27, Constants.FuentesEnergia.FuenteEnergia.VPowerNafta, marcaShell, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(28, Constants.FuentesEnergia.FuenteEnergia.GasoilDiezS, marcaAncap, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(29, Constants.FuentesEnergia.FuenteEnergia.GasoilCincuentaS, marcaAncap, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(30, Constants.FuentesEnergia.FuenteEnergia.PremiumNoventaYSiete, marcaAncap, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(31, Constants.FuentesEnergia.FuenteEnergia.SuperNoventaYCinco, marcaAncap, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(32, Constants.FuentesEnergia.FuenteEnergia.IonPumaDiesel, marcaPuma, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(33, Constants.FuentesEnergia.FuenteEnergia.MaxPremium, marcaPuma, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(34, Constants.FuentesEnergia.FuenteEnergia.PumaDiesel, marcaPuma, tipoFuenteEnergiaPetroleo));
+            fuentesEnergia.Add(datosEntidadBuilder.Build(35, Constants.FuentesEnergia.FuenteEnergia.PumaSuper, marcaPuma, tipoFuenteEnergiaPetroleo));
         }
     }
 }

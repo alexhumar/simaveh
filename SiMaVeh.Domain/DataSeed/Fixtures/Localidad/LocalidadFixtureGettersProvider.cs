@@ -1,10 +1,13 @@
 ﻿using SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina;
+using SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Uruguay;
 using SiMaVeh.Domain.DataSeed.Fixtures.Localidad.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Pais.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Partido.FixtureGetters.Argentina;
+using SiMaVeh.Domain.DataSeed.Fixtures.Partido.FixtureGetters.Uruguay;
 using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.FixtureGetters.Argentina;
+using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.FixtureGetters.Uruguay;
 using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using System.Collections.Generic;
@@ -18,6 +21,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly IProvinciaFixtureGetter provinciaArgentinaFixtureGetter;
+        private readonly IProvinciaFixtureGetter provinciaUruguayFixtureGetter;
 
         /// <summary>
         /// Constructor
@@ -29,6 +33,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad
         {
             this.datosEntidadBuilder = datosEntidadBuilder;
             provinciaArgentinaFixtureGetter = new ProvinciaArgentinaFixtureGetter(this.datosEntidadBuilder, paisFixtureGetter);
+            provinciaUruguayFixtureGetter = new ProvinciaUruguayFixtureGetter(this.datosEntidadBuilder, paisFixtureGetter);
         }
 
         /// <summary>
@@ -61,7 +66,9 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad
                 new LocalidadSantaFeFixtureGetter(datosEntidadBuilder, new PartidoSantaFeFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)),
                 new LocalidadSantiagoDelEsteroFixtureGetter(datosEntidadBuilder, new PartidoSantiagoDelEsteroFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)),
                 new LocalidadTierraDelFuegoFixtureGetter(datosEntidadBuilder, new PartidoTierraDelFuegoFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)),
-                new LocalidadTucumanFixtureGetter(datosEntidadBuilder, new PartidoTucumanFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter))
+                new LocalidadTucumanFixtureGetter(datosEntidadBuilder, new PartidoTucumanFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)),
+                new LocalidadCiudadAutonomaDeBuenosAiresFixtureGetter(datosEntidadBuilder, new PartidoCiudadAutonomaDeBuenosAiresFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)),
+                new LocalidadUruguayFixtureGetter(datosEntidadBuilder, new PartidoUruguayFixtureGetter(datosEntidadBuilder, provinciaUruguayFixtureGetter))
             ];
         }
     }

@@ -633,6 +633,16 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Marca.FixtureGetters
             marcas.Add(datosEntidadBuilder.Build(572, Constants.Marcas.Marca.Refinor, new List<DatosEntidad> { categoriaFuenteEnergia }));
             marcas.Add(datosEntidadBuilder.Build(573, Constants.Marcas.Marca.REFSA, new List<DatosEntidad> { categoriaFuenteEnergia }));
             marcas.Add(datosEntidadBuilder.Build(574, Constants.Marcas.Marca.SECHEEP, new List<DatosEntidad> { categoriaFuenteEnergia }));
+            marcas.Add(datosEntidadBuilder.Build(575, Constants.Marcas.Marca.BYD, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(576, Constants.Marcas.Marca.Dongfeng, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(577, Constants.Marcas.Marca.IKA, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(578, Constants.Marcas.Marca.Jetour, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(579, Constants.Marcas.Marca.JMEV, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(580, Constants.Marcas.Marca.Leapmotor, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(581, Constants.Marcas.Marca.LynkCo, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(582, Constants.Marcas.Marca.Omoda, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(583, Constants.Marcas.Marca.ANCAP, new List<DatosEntidad> { categoriaLubricante, categoriaFuenteEnergia }));
+            marcas.Add(datosEntidadBuilder.Build(584, Constants.Marcas.Marca.Puma, new List<DatosEntidad> { categoriaFuenteEnergia }));
         }
     }
 }

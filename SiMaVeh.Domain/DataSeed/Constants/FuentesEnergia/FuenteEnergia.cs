@@ -114,5 +114,45 @@
         /// V-Power Diesel
         /// </summary>
         public const string VPowerDiesel = "V-Power Diesel";
+
+        /// <summary>
+        /// Gasoil 10-S (ANCAP)
+        /// </summary>
+        public const string GasoilDiezS = "Gasoil 10-S";
+
+        /// <summary>
+        /// Gasoil 50-S (ANCAP)
+        /// </summary>
+        public const string GasoilCincuentaS = "Gasoil 50-S";
+
+        /// <summary>
+        /// Premium 97 (ANCAP)
+        /// </summary>
+        public const string PremiumNoventaYSiete = "Premium 97";
+
+        /// <summary>
+        /// Súper 95 (ANCAP)
+        /// </summary>
+        public const string SuperNoventaYCinco = "Súper 95";
+
+        /// <summary>
+        /// Ion Puma Diesel (Puma)
+        /// </summary>
+        public const string IonPumaDiesel = "Ion Puma Diesel";
+
+        /// <summary>
+        /// Max Premium (Puma)
+        /// </summary>
+        public const string MaxPremium = "Max Premium";
+
+        /// <summary>
+        /// Puma Diesel (Puma)
+        /// </summary>
+        public const string PumaDiesel = "Puma Diesel";
+
+        /// <summary>
+        /// Puma Súper (Puma)
+        /// </summary>
+        public const string PumaSuper = "Puma Súper";
     }
 }
