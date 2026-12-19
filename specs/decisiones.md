@@ -4,6 +4,18 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-19 — Catálogos iniciales (API 0.13.0)
+
+Los modelos, repuestos, periodicidades y talleres solo los puede crear el Administrador, y la base no traía ninguno: un usuario nuevo no podía elegir el modelo de su auto ni recibir avisos. El usuario pidió cargar la mayor cantidad posible de valores para que el sistema arranque listo para usar.
+
+- **Un modelo por motorización** (decisión del usuario): `Gol Trend 1.6 nafta`. La motorización define las recomendaciones.
+- **Repuestos genéricos, recomendados en cada modelo** (decisión del usuario), con una periodicidad default. Así los avisos funcionan desde el primer auto.
+- **CABA y Uruguay** (decisión del usuario). No se agregan otros países limítrofes. Uruguay no tiene partidos: se carga uno por departamento, con su mismo nombre, para respetar la jerarquía.
+- **Entidades reparadoras genéricas, neumáticos por medida, kits de service y combustibles por modelo** (decisión del usuario).
+- **La motorización no es una propiedad del dominio**: es un dato interno de la carga. Agregarla al modelo cambiaría el contrato, y hoy nadie la consulta.
+- **No se recomienda la correa de distribución**: muchos motores usan cadena y el aviso sería falso.
+- **Lo que no se pudo confirmar no se carga**: presiones, airbags y aceite por modelo, y las motorizaciones sin evidencia en el registro automotor o en otra fuente pública. Ver [de dónde salen los datos](03-datos-iniciales.md#de-dónde-salen-los-datos).
+
 ## 2026-12-19 — Actualización conservadora de los paquetes (API 0.12.2)
 
 Los paquetes con versión mayor nueva habían quedado postergados al pasar a .NET 10. El usuario pidió abordarlos paso a paso, **quedándose en .NET 10** y solo con versiones que demuestren estabilidad.
