@@ -2874,5 +2874,55 @@
         /// SECHEEP
         /// </summary>
         public const string SECHEEP = "SECHEEP";
+
+        /// <summary>
+        /// BYD
+        /// </summary>
+        public const string BYD = "BYD";
+
+        /// <summary>
+        /// Dongfeng
+        /// </summary>
+        public const string Dongfeng = "Dongfeng";
+
+        /// <summary>
+        /// IKA
+        /// </summary>
+        public const string IKA = "IKA";
+
+        /// <summary>
+        /// Jetour
+        /// </summary>
+        public const string Jetour = "Jetour";
+
+        /// <summary>
+        /// JMEV
+        /// </summary>
+        public const string JMEV = "JMEV";
+
+        /// <summary>
+        /// Leapmotor
+        /// </summary>
+        public const string Leapmotor = "Leapmotor";
+
+        /// <summary>
+        /// Lynk & Co
+        /// </summary>
+        public const string LynkCo = "Lynk & Co";
+
+        /// <summary>
+        /// Omoda
+        /// </summary>
+        public const string Omoda = "Omoda";
+
+        /// <summary>
+        /// ANCAP
+        /// </summary>
+        public const string ANCAP = "ANCAP";
+
+        /// <summary>
+        /// Puma
+        /// </summary>
+        public const string Puma = "Puma";
     }
 }

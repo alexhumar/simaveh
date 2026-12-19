@@ -1,20 +1,30 @@
 # 03 - Datos iniciales
 
-Al crear la base (primera ejecución de la API), las migraciones cargan los **catálogos** necesarios para empezar a usar el sistema. Estos datos tienen Ids fijos y forman parte de las migraciones del dominio: cambiarlos requiere una migración nueva.
+Al crear la base (primera ejecución de la API), las migraciones cargan los **catálogos** necesarios para empezar a usar el sistema. Alcanzan para que una cuenta de rol Usuario cargue su automóvil, registre un service y reciba avisos de [próximos mantenimientos](02-dominio/mantenimiento.md#próximos-mantenimientos) sin que el Administrador prepare nada. Estos datos tienen Ids fijos y forman parte de las migraciones del dominio: cambiarlos requiere una migración nueva.
 
 ## Catálogos cargados
 
 | Entidad | Cantidad aprox. | Contenido |
 | --- | --- | --- |
 | Paises | 2 | Argentina y Uruguay |
-| Provincias | 42 | Las 23 provincias argentinas y los 19 departamentos de Uruguay |
-| Partidos | ~510 | Partidos y departamentos de las provincias **argentinas** (Uruguay no tiene segundo nivel cargado) |
-| Localidades | ~4.280 | Localidades argentinas, con su código postal |
+| Provincias | 43 | Las 23 provincias argentinas, la Ciudad Autónoma de Buenos Aires y los 19 departamentos de Uruguay |
+| Partidos | 548 | Partidos y departamentos de las provincias argentinas, las 15 comunas de CABA y uno por departamento de Uruguay, con su mismo nombre |
+| Localidades | 4.696 | Localidades argentinas, los 48 barrios de CABA y 364 localidades de Uruguay (en Montevideo, sus barrios). **Sin código postal** (ver [pendientes](pendientes.md)) |
 | Monedas | 179 | Todas las monedas de la norma ISO 4217, con el código como Id y el nombre en español |
-| Marcas | ~570 | Marcas de automóviles, neumáticos, lubricantes, fluidos, repuestos y combustibles, con sus categorías |
+| Marcas | 584 | Marcas de automóviles, neumáticos, lubricantes, fluidos, repuestos y combustibles, con sus categorías |
 | CategoriasMarca | 6 | Automóvil, Fluido, Fuente de Energía, Lubricante, Neumático, Repuesto |
 | TiposFuenteEnergia | 6 | Bio, Carbón, Petróleo, Gas Natural, Alcohol, Electricidad |
-| FuentesEnergia | 22 | Combustibles y cargas comerciales (Nafta Super, Infinia, V-Power, GNC, Biodiesel, carga eléctrica convencional / semi-rápida / rápida, ...), con su marca y tipo |
+| FuentesEnergia | 35 | Combustibles y cargas comerciales de Argentina y Uruguay (Nafta Super, Infinia, V-Power, Súper 95 de ANCAP, Max Premium de Puma, GNC, Biodiesel, carga eléctrica convencional / semi-rápida / rápida, ...), con su marca y tipo |
+| GruposModelo | 333 | Familias de 44 marcas vendidas en Argentina y Uruguay, actuales y de las últimas décadas |
+| ModelosVehiculo | 874 | Una versión por motorización: `Gol Trend 1.6 nafta`, `Hilux 2.8 diésel`, `Dolphin eléctrico` |
+| Fluidos | 11 | Aceite de motor (viscosidad según el manual), refrigerante, líquidos de frenos, fluidos de transmisión y dirección, AdBlue, lavaparabrisas |
+| Aceites | 15 | Viscosidades SAE de motor y de transmisión (5W-30, 10W-40, 75W-90, ...) |
+| Piezas | 50 | Filtros, bujías, correas, frenos, suspensión, batería, escobillas, etc. Con ubicación solo las parrillas |
+| Repuestos | 30 | Genéricos, de marca "No especificada": `Filtro de aceite (genérico)` |
+| PeriodicidadesMantenimiento | 25 | Una default por repuesto, sin modelo |
+| KitsRepuestos | 5 | Service básico, service completo nafta, service completo diésel, distribución y frenos delanteros |
+| Neumaticos | 62 | Genéricos por medida: `Genérico 185/65 R15 88H` |
+| EntidadesReparadoras | 5 | Una genérica por tipo (`Hogar (por cuenta propia)`, `Taller no especificado`, ...), sin dirección |
 | EquipamientosAirbags | 1.024 | Todas las combinaciones posibles de airbags |
 | UbicacionesPieza | 4 | Izquierda/derecha × superior/inferior |
 | TiposDocumento | 5 | DNI, Libreta de enrolamiento, Libreta cívica, Pasaporte, Documento de viaje Mercosur |
@@ -22,6 +32,53 @@ Al crear la base (primera ejecución de la API), las migraciones cargan los **ca
 | TiposTelefono | 6 | Casa, Móvil, Trabajo, Fax laboral, Fax personal, Localizador |
 
 El detalle de los nombres y descripciones de los catálogos de tipos está en [Personas y reparadores](02-dominio/personas-y-reparadores.md#catálogos-de-tipos).
+
+## Modelos y recomendaciones
+
+Los nombres se entienden solos (`Gol Trend 1.6 nafta` y no `1.6 nafta`) porque el front muestra y busca los modelos, repuestos y neumáticos por un único campo.
+
+Cada modelo trae sus repuestos y fuentes de energía recomendados, que salen de su motorización. La motorización es un dato interno de la carga: no es una propiedad del modelo.
+
+| Motorización | Repuestos recomendados | Fuentes de energía recomendadas |
+| --- | --- | --- |
+| Todas | Filtro de habitáculo, líquido de frenos, pastillas delanteras, batería, escobillas delanteras | Según la motorización |
+| Nafta e híbrido | Además: aceite de motor, filtros de aceite, aire y combustible, refrigerante y bujías | Naftas súper y premium |
+| Híbrido enchufable | Igual que nafta | Naftas y cargas eléctricas |
+| GNC | Igual que nafta | GNC y naftas |
+| Diésel | Igual que nafta, sin bujías | Solo los diésel premium: el gasoil común no es apto para los motores modernos |
+| Eléctrico | Solo los comunes a todas | Cargas eléctricas |
+
+- **Correa de distribución**: existe como repuesto, con su periodicidad y su kit, pero no se recomienda en ningún modelo. Muchos motores usan cadena y el aviso sería falso.
+- **Las recomendaciones son genéricas**: no salen del manual de cada modelo. El Administrador las puede ajustar.
+
+### Periodicidades default
+
+Son orientativas. Prevalece la del modelo, si el Administrador la carga.
+
+| Repuesto | Kilómetros | Años |
+| --- | --- | --- |
+| Aceite de motor y filtro de aceite | 10.000 | 1 |
+| Filtro de habitáculo | 15.000 | 1 |
+| Filtros de aire y de combustible | 20.000 | 2 |
+| Bujías | 40.000 | - |
+| Líquido refrigerante, fluido de dirección hidráulica | 60.000 | 3 |
+| Líquido de frenos | - | 2 |
+| Pastillas de freno delanteras | 40.000 | - |
+| Pastillas y cintas de freno traseras | 60.000 | - |
+| Discos de freno delanteros | 80.000 | - |
+| Discos de freno traseros | 100.000 | - |
+| Amortiguadores delanteros y traseros | 80.000 | - |
+| Correa y tensor de distribución, bomba de agua, correa de accesorios | 60.000 | 5 |
+| Fluido de transmisión automática | 60.000 | 4 |
+| Aceite de caja manual | 80.000 | - |
+| Batería | - | 4 |
+| Escobillas delanteras y trasera | - | 1 |
+
+### De dónde salen los datos
+
+- **Modelos**: los trámites de automotores de Argentina (datos abiertos del DNRPA, noviembre de 2026) y las ventas de Uruguay en 2025 (ACAU). Se cargan los grupos con 30 trámites o más en el mes, y los más vendidos de Uruguay.
+- **Motorizaciones**: la cilindrada se tomó del registro y, cuando no la indica, se cotejó con Wikipedia o con fichas técnicas. El registro no informa el combustible: se asignó según el modelo.
+- **Geografía**: los barrios de CABA, de la API Georef; las localidades de Uruguay, de GeoNames; los barrios de Montevideo, de Wikipedia.
 
 ## Correcciones de datos
 
@@ -33,8 +90,10 @@ Desde la 0.11.0 las migraciones se reiniciaron: las correcciones ya vienen inclu
 
 ## Lo que no se carga
 
-- **No** se cargan vehículos, personas, talleres, repuestos, modelos ni servicios: son datos de uso.
-- La carpeta `Documentation/Scripts` tiene un script SQL opcional para PostgreSQL (`SMV - Script Post DataSeed.sql`) con **datos de ejemplo**: un grupo y modelos de vehículo, targets, repuestos y un kit, direcciones, talleres, personas, un automóvil y sus relaciones. No se ejecuta solo: se corre con `psql` (el comando está en el script) o desde un cliente SQL. Los Ids que usa suponen una base recién creada, y al final lleva las secuencias de Id al mayor cargado, para que las altas por la API no choquen.
+- Vehículos, personas, reparadores, direcciones, talleres concretos ni servicios: son datos de uso.
+- Tipos de cambio: varían a diario.
+- Presiones de neumáticos, airbags y aceite recomendado por modelo: dependen de cada versión y no se pudieron verificar.
+- La carpeta `Documentation/Scripts` tiene un script SQL opcional para PostgreSQL (`SMV - Script Post DataSeed.sql`) con **datos de ejemplo**: dos talleres con su dirección, dos reparadores, un usuario (persona, sin cuenta) y su automóvil. No se ejecuta solo: se corre con `psql` (el comando está en el script) o desde un cliente SQL. Busca los catálogos por nombre y los Ids los asigna la base.
 
 ## Cuenta inicial
 
