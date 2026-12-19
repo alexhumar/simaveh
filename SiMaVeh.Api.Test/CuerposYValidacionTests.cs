@@ -1,13 +1,16 @@
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Test.Helpers;
 using SiMaVeh.Domain.Models;
+using SiMaVeh.Domain.Validators;
 using System;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -69,6 +72,76 @@ namespace SiMaVeh.Api.Test
 
         private static Task<HttpResponseMessage> PatchAsync(HttpClient cliente, string ruta, string json) =>
             cliente.PatchAsync(Url(ruta), Json(json), Ct);
+
+        #region POST y PUT validan la entidad
+
+        private static async Task<string[]> MensajesAsync(HttpResponseMessage respuesta)
+        {
+            using var documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync(Ct));
+            return [.. documento.RootElement.GetProperty("value").EnumerateArray().Select(m => m.GetString())];
+        }
+
+        private static string[] Mensajes<T>(AbstractValidator<T> validador, T entidad) =>
+            [.. validador.Validate(entidad).Errors.Select(e => e.ErrorMessage)];
+
+        [Fact]
+        public async Task Post_Invalido_Responde400ConLosMensajesDelValidadorUnaVez()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json("{\"Patente\":\"\",\"AnioFabricacion\":1800}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            var esperados = Mensajes(new ValidadorAutomovil(), new Automovil { Patente = string.Empty, AnioFabricacion = 1800 });
+            Assert.True(esperados.Length > 1);
+            Assert.Equal(esperados.Order(), (await MensajesAsync(respuesta)).Order());
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Automoviles.CountAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Put_Invalido_Responde400ConLosMensajesDelValidadorUnaVez()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PutAsync(Url($"Marcas({IdMarca})"), Json($"{{\"Id\":{IdMarca},\"Nombre\":\"\"}}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(Mensajes(new ValidadorMarca(), new Marca { Nombre = string.Empty }), await MensajesAsync(respuesta));
+            Assert.Equal("Marca", await e.Host.EnDominioAsync(ctx => ctx.Marcas.Where(m => m.Id == IdMarca).Select(m => m.Nombre).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Post_DesdeElPadreInvalido_Responde400YNoCreaNada()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":0}"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal(Mensajes(new ValidadorTelefono(), new Telefono()), await MensajesAsync(respuesta));
+            Assert.Equal(0, await e.Host.EnDominioAsync(ctx => ctx.Telefonos.CountAsync(Ct)));
+        }
+
+        [Theory]
+        [InlineData("{\"Nombre\":")]
+        [InlineData("{\"NoExiste\":1}")]
+        [InlineData("")]
+        public async Task Post_MalFormado_Responde400SinLosMensajesDelValidador(string cuerpo)
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+
+            var respuesta = await e.Admin.PostAsync(Url("Marcas"), Json(cuerpo), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Empty((await MensajesAsync(respuesta)).Intersect(Mensajes(new ValidadorMarca(), new Marca())));
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Marcas.CountAsync(Ct)));
+        }
+
+        #endregion
 
         #region PATCH valida la entidad resultante
 
