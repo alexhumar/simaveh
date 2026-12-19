@@ -32,7 +32,7 @@ namespace SiMaVeh.DataAccess.Test
             var registrados = baseDatos.Get<IEnumerable<IAplicadorSeed>>().Select(s => s.GetType());
 
             Assert.Equal(Implementaciones<IAplicadorSeed>().OrderBy(t => t.Name), registrados.OrderBy(t => t.Name));
-            Assert.Equal(15, registrados.Count());
+            Assert.Equal(28, registrados.Count());
             Assert.All(registrados, t => Assert.True(t.BaseType.IsGenericType && t.BaseType.GetGenericTypeDefinition() == typeof(SeederBase<>)));
         }
 
