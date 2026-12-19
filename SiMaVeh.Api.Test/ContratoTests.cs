@@ -4,9 +4,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
-using Microsoft.OpenApi.Readers;
+using Microsoft.OpenApi;
+using Microsoft.OpenApi.Reader;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
@@ -17,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
@@ -37,13 +37,17 @@ namespace SiMaVeh.Api.Test
 
         public OpenApiDiagnostic Diagnostico { get; private set; }
 
+        /// <summary>
+        /// Nombre del esquema al que apunta un $ref (falla si el esquema esta escrito en el lugar).
+        /// </summary>
+        public static string IdReferencia(IOpenApiSchema esquema) => Assert.IsType<OpenApiSchemaReference>(esquema).Reference.Id;
+
         public async ValueTask InitializeAsync()
         {
             Host = await HostDePrueba.CrearAsync();
             Cliente = Host.GetTestClient();
             Json = await Cliente.GetStringAsync($"/{UriConstants.ContratoOpenApiJson}", TestContext.Current.CancellationToken);
-            Documento = new OpenApiStringReader().Read(Json, out var diagnostico);
-            Diagnostico = diagnostico;
+            (Documento, Diagnostico) = OpenApiDocument.Parse(Json, OpenApiConstants.Json);
         }
 
         public ValueTask DisposeAsync()
@@ -62,7 +66,7 @@ namespace SiMaVeh.Api.Test
 
         private OpenApiDocument Documento => fixture.Documento;
 
-        private OpenApiOperation Operacion(string path, OperationType metodo)
+        private OpenApiOperation Operacion(string path, HttpMethod metodo)
         {
             Assert.True(Documento.Paths.TryGetValue(path, out var item), $"El contrato no tiene el path {path}");
             Assert.True(item.Operations.TryGetValue(metodo, out var operacion), $"El path {path} no tiene {metodo}");
@@ -70,10 +74,10 @@ namespace SiMaVeh.Api.Test
         }
 
         private static IEnumerable<string> NombresDeParametros(OpenApiOperation operacion) =>
-            operacion.Parameters.Select(p => p.Reference?.Id ?? p.Name);
+            (operacion.Parameters ?? []).Select(p => (p as OpenApiParameterReference)?.Reference.Id ?? p.Name);
 
         private static IEnumerable<string> Enum(OpenApiOperation operacion, string parametro) =>
-            operacion.Parameters.Single(p => p.Name == parametro).Schema.Enum.Cast<OpenApiString>().Select(s => s.Value);
+            operacion.Parameters.Single(p => p.Name == parametro).Schema.Enum.Select(s => s.GetValue<string>());
 
         private static string Normalizar(string path) => Regex.Replace(path, @"\{[^}]*\}", "{}");
 
@@ -87,7 +91,7 @@ namespace SiMaVeh.Api.Test
             Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
             Assert.Equal("application/json", respuesta.Content.Headers.ContentType.MediaType);
             Assert.Empty(fixture.Diagnostico.Errors);
-            Assert.Equal(Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_0, fixture.Diagnostico.SpecificationVersion);
+            Assert.Equal(OpenApiSpecVersion.OpenApi3_0, fixture.Diagnostico.SpecificationVersion);
         }
 
         [Fact]
@@ -104,7 +108,9 @@ namespace SiMaVeh.Api.Test
             var respuesta = await fixture.Cliente.GetAsync($"/{UriConstants.ContratoOpenApiYaml}", TestContext.Current.CancellationToken);
             var yaml = await respuesta.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-            var documentoYaml = new OpenApiStringReader().Read(yaml, out var diagnostico);
+            var configuracion = new OpenApiReaderSettings();
+            configuracion.AddYamlReader();
+            var (documentoYaml, diagnostico) = OpenApiDocument.Parse(yaml, OpenApiConstants.Yaml, configuracion);
 
             Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
             Assert.Empty(diagnostico.Errors);
@@ -155,42 +161,42 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void Contrato_DescribeElCrudDeUnaColeccion()
         {
-            Assert.Equal([OperationType.Get, OperationType.Post], Documento.Paths[$"{Prefijo}/Provincias"].Operations.Keys.OrderBy(k => k));
-            Assert.Equal([OperationType.Get, OperationType.Put, OperationType.Delete, OperationType.Patch],
-                Documento.Paths[$"{Prefijo}/Provincias({{Id}})"].Operations.Keys.OrderBy(k => k));
-            Operacion($"{Prefijo}/Provincias/$count", OperationType.Get);
+            Assert.Equal([HttpMethod.Get, HttpMethod.Post], Documento.Paths[$"{Prefijo}/Provincias"].Operations.Keys);
+            Assert.Equal([HttpMethod.Get, HttpMethod.Put, HttpMethod.Delete, HttpMethod.Patch],
+                Documento.Paths[$"{Prefijo}/Provincias({{Id}})"].Operations.Keys);
+            Operacion($"{Prefijo}/Provincias/$count", HttpMethod.Get);
         }
 
         [Fact]
         public void Contrato_IncluyeOperacionesQueLaConversionDelModeloNoGenera()
         {
-            var put = Operacion($"{Prefijo}/Provincias({{Id}})", OperationType.Put);
-            var nombre = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", OperationType.Get);
-            var valor = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre/$value", OperationType.Get);
+            var put = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Put);
+            var nombre = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get);
+            var valor = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre/$value", HttpMethod.Get);
 
-            Assert.Equal("SiMaVeh.Domain.Models.Provincia", put.RequestBody.Content["application/json"].Schema.Reference.Id);
+            Assert.Equal("SiMaVeh.Domain.Models.Provincia", ContratoFixture.IdReferencia(put.RequestBody.Content["application/json"].Schema));
             Assert.Contains("204", put.Responses.Keys);
-            Assert.Equal("string", nombre.Responses["200"].Content["application/json"].Schema.Properties["value"].Type);
+            Assert.Equal(JsonSchemaType.String, nombre.Responses["200"].Content["application/json"].Schema.Properties["value"].Type & ~JsonSchemaType.Null);
             Assert.Contains("text/plain", valor.Responses["200"].Content.Keys);
         }
 
         [Fact]
         public void Contrato_DescribeLasNavegaciones()
         {
-            Assert.Equal("SiMaVeh.Domain.Models.Provincia", Operacion($"{Prefijo}/Partidos({{Id}})/Provincia", OperationType.Get).Responses["200"].Content["application/json"].Schema.Reference.Id);
-            Operacion($"{Prefijo}/Provincias({{Id}})/Partidos", OperationType.Get);
-            Operacion($"{Prefijo}/Provincias({{Id}})/Partidos/$count", OperationType.Get);
+            Assert.Equal("SiMaVeh.Domain.Models.Provincia", ContratoFixture.IdReferencia(Operacion($"{Prefijo}/Partidos({{Id}})/Provincia", HttpMethod.Get).Responses["200"].Content["application/json"].Schema));
+            Operacion($"{Prefijo}/Provincias({{Id}})/Partidos", HttpMethod.Get);
+            Operacion($"{Prefijo}/Provincias({{Id}})/Partidos/$count", HttpMethod.Get);
         }
 
         [Fact]
         public void Contrato_RefPostYPut_OfrecenSoloLasNavegacionesQueCorresponden()
         {
-            var crear = Operacion($"{Prefijo}/Provincias({{Id}})/{{navigationProperty}}/$ref", OperationType.Post);
-            var cambiar = Operacion($"{Prefijo}/Provincias({{Id}})/{{navigationProperty}}/$ref", OperationType.Put);
+            var crear = Operacion($"{Prefijo}/Provincias({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Post);
+            var cambiar = Operacion($"{Prefijo}/Provincias({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Put);
 
             Assert.Equal(["Partidos"], Enum(crear, "navigationProperty"));
             Assert.Equal(["Pais"], Enum(cambiar, "navigationProperty"));
-            Assert.Equal("ReferenceCreate", crear.RequestBody.Content["application/json"].Schema.Reference.Id);
+            Assert.Equal("ReferenceCreate", ContratoFixture.IdReferencia(crear.RequestBody.Content["application/json"].Schema));
             Assert.Contains("501", crear.Responses.Keys);
             Assert.Contains("501", cambiar.Responses.Keys);
         }
@@ -199,11 +205,11 @@ namespace SiMaVeh.Api.Test
         public void Contrato_RefDelete_SoloDondeElControllerLoImplementa()
         {
             //AceitesController sobrescribe DeleteRef; ProvinciasController usa el de GenericController, que responde 501.
-            var quitar = Operacion($"{Prefijo}/Aceites({{Id}})/{{navigationProperty}}({{IdRelacionado}})/$ref", OperationType.Delete);
+            var quitar = Operacion($"{Prefijo}/Aceites({{Id}})/{{navigationProperty}}({{IdRelacionado}})/$ref", HttpMethod.Delete);
 
             Assert.Equal(["RecomendacionesModeloVehiculo"], Enum(quitar, "navigationProperty"));
-            Assert.DoesNotContain(Documento.Paths, p => p.Key.StartsWith($"{Prefijo}/Provincias(") && p.Key.EndsWith("/$ref") && p.Value.Operations.ContainsKey(OperationType.Delete));
-            Assert.DoesNotContain(Documento.Paths, p => p.Key.EndsWith("/{navigationProperty}/$ref") && p.Value.Operations.ContainsKey(OperationType.Delete));
+            Assert.DoesNotContain(Documento.Paths, p => p.Key.StartsWith($"{Prefijo}/Provincias(") && p.Key.EndsWith("/$ref") && p.Value.Operations.ContainsKey(HttpMethod.Delete));
+            Assert.DoesNotContain(Documento.Paths, p => p.Key.EndsWith("/{navigationProperty}/$ref") && p.Value.Operations.ContainsKey(HttpMethod.Delete));
         }
 
         [Fact]
@@ -217,9 +223,9 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void Contrato_OpcionesDeConsulta_SoloDondeEstanHabilitadas()
         {
-            var aceites = NombresDeParametros(Operacion($"{Prefijo}/Aceites", OperationType.Get)).ToList();
-            var provincias = NombresDeParametros(Operacion($"{Prefijo}/Provincias", OperationType.Get)).ToList();
-            var nombre = NombresDeParametros(Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", OperationType.Get)).ToList();
+            var aceites = NombresDeParametros(Operacion($"{Prefijo}/Aceites", HttpMethod.Get)).ToList();
+            var provincias = NombresDeParametros(Operacion($"{Prefijo}/Provincias", HttpMethod.Get)).ToList();
+            var nombre = NombresDeParametros(Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get)).ToList();
 
             Assert.Contains("filter", provincias);
             Assert.Contains("$expand", provincias);
@@ -232,27 +238,50 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void Contrato_DocumentaErroresDeValidacionYEntidadesInexistentes()
         {
-            var post = Operacion($"{Prefijo}/Provincias", OperationType.Post);
-            var get = Operacion($"{Prefijo}/Provincias({{Id}})", OperationType.Get);
+            var post = Operacion($"{Prefijo}/Provincias", HttpMethod.Post);
+            var get = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Get);
 
-            Assert.Equal("ErroresValidacion", post.Responses["400"].Content["application/json"].Schema.Reference.Id);
+            Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(post.Responses["400"].Content["application/json"].Schema));
             Assert.Contains("404", get.Responses.Keys);
-            Assert.Equal("array", Documento.Components.Schemas["ErroresValidacion"].Type);
+            Assert.Equal(JsonSchemaType.Array, Documento.Components.Schemas["ErroresValidacion"].Type);
         }
 
         [Fact]
         public void Contrato_IncluyeMetadataYVersion()
         {
-            Assert.Contains("application/xml", Operacion($"{Prefijo}/$metadata", OperationType.Get).Responses["200"].Content.Keys);
-            Assert.Equal(["aplicacion", "build", "version"], Operacion("/version", OperationType.Get).Responses["200"].Content["application/json"].Schema.Properties.Keys.OrderBy(k => k));
+            Assert.Contains("application/xml", Operacion($"{Prefijo}/$metadata", HttpMethod.Get).Responses["200"].Content.Keys);
+            Assert.Equal(["aplicacion", "build", "version"], Operacion("/version", HttpMethod.Get).Responses["200"].Content["application/json"].Schema.Properties.Keys.OrderBy(k => k));
         }
 
         [Fact]
         public void Contrato_ClavesDeTexto_UsanParametroString()
         {
-            var clave = Operacion($"{Prefijo}/Monedas({{Id}})", OperationType.Get).Parameters.Single(p => p.In == ParameterLocation.Path);
+            var clave = Operacion($"{Prefijo}/Monedas({{Id}})", HttpMethod.Get).Parameters.Single(p => p.In == ParameterLocation.Path);
 
-            Assert.Equal("string", clave.Schema.Type);
+            Assert.Equal(JsonSchemaType.String, clave.Schema.Type);
+        }
+
+        [Fact]
+        public void Contrato_CuerposObligatorios()
+        {
+            var opcionales = Documento.Paths
+                .SelectMany(p => p.Value.Operations.Select(o => (Nombre: $"{o.Key} {p.Key}", o.Value.RequestBody)))
+                .Where(o => o.RequestBody is { Required: false })
+                .Select(o => o.Nombre);
+
+            Assert.Empty(opcionales);
+        }
+
+        [Fact]
+        public void Contrato_NavegacionesOpcionales_SonAnyOfDeLaEntidadYUnObjetoNullable()
+        {
+            //simaveh-ui (openapi/transform.ts) reconoce esta forma para generar el tipo "Entidad | null".
+            using var json = JsonDocument.Parse(fixture.Json);
+            var usuario = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("SiMaVeh.Domain.Models.Vehiculo")
+                .GetProperty("properties").GetProperty("Usuario").GetProperty("anyOf");
+
+            Assert.Equal("""[{"$ref":"#/components/schemas/SiMaVeh.Domain.Models.Usuario"},{"type":"object","nullable":true}]""", JsonSerializer.Serialize(usuario));
+            Assert.DoesNotContain("\"enum\":[null]", JsonSerializer.Serialize(json.RootElement));
         }
 
         [Fact]
