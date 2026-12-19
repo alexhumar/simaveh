@@ -4,7 +4,7 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
-## 2026-12-19 — Actualización conservadora de los paquetes (API 0.12.1)
+## 2026-12-19 — Actualización conservadora de los paquetes (API 0.13.0)
 
 Los paquetes con versión mayor nueva habían quedado postergados al pasar a .NET 10. El usuario pidió abordarlos paso a paso, **quedándose en .NET 10** y solo con versiones que demuestren estabilidad.
 
@@ -13,6 +13,7 @@ Los paquetes con versión mayor nueva habían quedado postergados al pasar a .NE
 - **FluentValidation 12.2.0, con un filtro propio** en lugar de `FluentValidation.AspNetCore`, que está en desuso y no tiene versión para la 12. Las respuestas no cambian. Descartado: `SharpGrip.FluentValidation.AutoValidation`, la alternativa que sugiere la documentación, porque es de un tercero y tiene una sola versión para .NET 10.
 - **OData 9.5.0** (con `Microsoft.OData.Core` 8.4.4). Reemplaza a la 8.4.1, que se había tomado recién publicada. Dos cambios visibles, sin efecto en los clientes: las tildes de los mensajes de error en JSON van sin escapar (`debería` en lugar de `deber\u00eda`) y `$metadata` escribe `Scale="variable"` en minúscula.
 - **Microsoft.OpenApi 2.12.2** (con `Microsoft.OpenApi.OData` 2.2.1). El soporte de la 1.x venció en noviembre de 2026. El contrato sigue siendo OpenAPI 3.0 y el cliente que genera el front es idéntico.
+- **Sube la versión menor** (0.13.0, decisión del usuario), aunque no hay funcionalidad nueva: cambian las bibliotecas de base de la API.
 - **No se actualizaron**, por el criterio anterior:
   - .NET 11, EF Core 11 y Npgsql 11: decisión del usuario.
   - Swagger UI 11 y Microsoft.OpenApi 3: están alineadas con ASP.NET Core 11.
