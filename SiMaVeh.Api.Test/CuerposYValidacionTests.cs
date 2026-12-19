@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Test.Helpers;
 using SiMaVeh.Domain.Models;
+using System;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -231,6 +232,46 @@ namespace SiMaVeh.Api.Test
 
             Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
             Assert.Equal(IdMarca, await e.Host.EnDominioAsync(ctx => ctx.GruposModelo.Where(g => g.Id == IdGrupo).Select(g => g.Marca.Id).SingleAsync(Ct)));
+        }
+
+        [Fact]
+        public async Task Ref_CategoriaDesdeLaMarca_LaAgrega()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+            var categoria = await e.Host.EnDominioAsync(async ctx =>
+            {
+                var nueva = new CategoriaMarca { Nombre = "Categoria" };
+                ctx.Add(nueva);
+                await ctx.SaveChangesAsync(Ct);
+                return nueva.Id;
+            });
+
+            //La navegacion es Categorias; su entity set, CategoriasMarca (antes se comparaba con este y respondia 501).
+            var respuesta = await e.Admin.PostAsync(Url($"Marcas({IdMarca})/Categorias/$ref"), Ref($"http://localhost{Url($"CategoriasMarca({categoria})")}"), Ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+            Assert.True(await e.Host.EnDominioAsync(ctx => ctx.Marcas.Where(m => m.Id == IdMarca).AnyAsync(m => m.Categorias.Any(c => c.Id == categoria), Ct)));
+        }
+
+        [Fact]
+        public async Task Ref_VehiculoDelServicio_LoAsigna()
+        {
+            var e = await EscenarioAsync();
+            using var _ = e.Host;
+            var servicio = await e.Host.EnDominioAsync(async ctx =>
+            {
+                var nuevo = new ServicioReparador { FechaInicio = DateTime.Today, FechaFin = DateTime.Today, KilometrajeVehiculo = 1000 };
+                ctx.Add(nuevo);
+                await ctx.SaveChangesAsync(Ct);
+                return nuevo.Id;
+            });
+
+            //La navegacion es Vehiculo (el tipo), no Vehiculos (antes se comparaba con la coleccion y respondia 501).
+            var respuesta = await e.Admin.PutAsync(Url($"ServiciosReparadores({servicio})/Vehiculo/$ref"), Ref($"http://localhost{Url($"Automoviles({e.AutoAna})")}"), Ct);
+
+            Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+            Assert.Equal(e.AutoAna, await e.Host.EnDominioAsync(ctx => ctx.ServiciosReparadores.Where(s => s.Id == servicio).Select(s => s.Vehiculo.Id).SingleAsync(Ct)));
         }
 
         [Fact]

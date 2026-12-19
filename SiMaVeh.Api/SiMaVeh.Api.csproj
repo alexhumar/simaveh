@@ -8,18 +8,20 @@
   <ItemGroup>
     <PackageReference Include="Lamar" Version="16.0.0" />
     <PackageReference Include="Lamar.Microsoft.DependencyInjection" Version="16.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <!-- Dependencia indirecta de JwtBearer, fijada por seguridad (GHSA-jhxf-6qff-p2jg): quitarla cuando JwtBearer traiga 10.0.16 o posterior. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.OData.Core" Version="7.22.0" />
+    <PackageReference Include="Microsoft.OData.Core" Version="7.23.1" />
     <PackageReference Include="Microsoft.OpenApi" Version="1.6.31" />
     <PackageReference Include="Microsoft.OpenApi.OData" Version="1.7.6" />
     <PackageReference Include="NLog" Version="5.5.1" />
     <PackageReference Include="NLog.Web.AspNetCore" Version="5.5.0" />
     <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.1" />
-    <PackageReference Include="Microsoft.AspNetCore.OData" Version="8.3.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OData" Version="8.4.1" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
   </ItemGroup>
   

@@ -4,6 +4,13 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-10 — Correcciones de la suite e2e (API 0.12.1)
+
+Defectos que encontró la suite de tests end-to-end (`simaveh-e2e/specs/defectos.md`, D-001 a D-003); el usuario pidió corregirlos.
+
+- **`$ref` de `Marcas(k)/Categorias` y de `ServiciosReparadores(k)/Vehiculo`** (corrección). Respondían 501: el controller comparaba la navegación con el nombre del entity set (`CategoriasMarca`) o con el de la colección (`Vehiculos`) en lugar del nombre de la navegación.
+- **Borrar un registro referenciado responde 409** (corrección), con "El registro está relacionado con otros datos: primero hay que quitar o reasignar esas relaciones.". Antes, la violación de la clave foránea llegaba al middleware como un error inesperado (500), sin decir el motivo. Se trata en el middleware de excepciones, así vale para cualquier escritura que la base rechace por una clave foránea.
+
 ## 2026-12-07 — Próximos mantenimientos (API 0.12.0)
 
 Una de las funciones centrales del sistema: avisar qué repuestos de cada vehículo están vencidos o por vencer, según el kilometraje, los reemplazos hechos y la periodicidad de cada repuesto. Las reglas las eligió el usuario entre alternativas.
