@@ -34,7 +34,8 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Provincia.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(20, ProvinciaArgentina.SantaFe),
                 datosEntidadBuilder.Build(21, ProvinciaArgentina.SantiagoDelEstero),
                 datosEntidadBuilder.Build(22, ProvinciaArgentina.TierraDelFuego),
-                datosEntidadBuilder.Build(23, ProvinciaArgentina.Tucuman)
+                datosEntidadBuilder.Build(23, ProvinciaArgentina.Tucuman),
+                datosEntidadBuilder.Build(43, ProvinciaArgentina.CiudadAutonomaDeBuenosAires)
             ]);
         }
     }
