@@ -240,7 +240,7 @@ namespace SiMaVeh.Api.Contrato
             var conjunto = (inicio.Success ? edmModel.EntityContainer.FindEntitySet(inicio.Groups["conjunto"].Value) : null) ??
                 throw new NotSupportedException($"Ruta OData no reconocida para el contrato: {plantilla}");
 
-            var entidad = conjunto.EntityType();
+            var entidad = conjunto.EntityType;
             var conClave = inicio.Groups["clave"].Success;
             var path = new StringBuilder($"/{Prefijo}/{conjunto.Name}");
             if (conClave)
