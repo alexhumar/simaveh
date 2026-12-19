@@ -32,7 +32,7 @@ dotnet test SiMaVeh.sln -s coverlet.runsettings --collect:"XPlat Code Coverage" 
 ### Versión
 - La versión de la aplicación se define una sola vez, en `<Version>` de [Directory.Build.props](Directory.Build.props) (SemVer, por ejemplo `0.8.0`), y se aplica a todos los proyectos. El SDK agrega el hash del commit a la `InformationalVersion` (`0.8.0+<hash>`).
 - En ejecución, la versión se consulta en `GET /version` (`VersionController`, fuera del prefijo OData) y figura en el log de inicio. Se lee mediante `IInformacionVersion` (`Utils/InformacionVersion`).
-- Para publicar una versión: crear el tag `SMV_<MAYOR>.<MENOR>`, con `.<PARCHE>` si no es 0 (los existentes van de `SMV_0.1` a `SMV_0.10.1`), y subir `<Version>` para la próxima.
+- Para publicar una versión (PR de `develop` a `main`, merge y tag `SMV_<MAYOR>.<MENOR>.<PARCHE>` sobre `main`): skill `publicar-version`. Solo a pedido del usuario.
 - **Versiones de los paquetes** (criterio del usuario, conservador): línea mayor con más de 6 meses, versión con más de 60 días publicada, sin vulnerabilidades (`dotnet list SiMaVeh.sln package --vulnerable --include-transitive`) y con soporte alineado a .NET 10. Nada recién publicado ni en preview. Lo postergado está en `specs/pendientes.md`.
 
 ### Tests
@@ -79,6 +79,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 | Skill | Cuándo |
 | --- | --- |
 | `diseno-clases-csharp` | Al crear, modificar o revisar clases, servicios, helpers, validaciones, opciones o controllers C#: inyectables vs `static`, options pattern, un tipo por archivo, constantes, tests. |
+| `publicar-version` | Solo a pedido del usuario: pasar a `main` la versión lista en `develop` y crear su tag, en `simaveh`, `simaveh-ui` y `simaveh-e2e`. |
 | `find-skills` (terceros) | Para buscar e instalar skills nuevos. |
 | `grill-me` (terceros) | Solo a pedido del usuario: entrevista para afinar un plan o un diseño. |
 
