@@ -65,5 +65,76 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Builders.Interfaces
         /// <param name="tipoFuenteEnergia"></param>
         /// <returns></returns>
         DatosFuenteEnergia Build(long id, string nombre, DatosMarca marca, DatosEntidad tipoFuenteEnergia);
+
+        /// <summary>
+        /// Build datos pieza
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="nombre"></param>
+        /// <param name="descripcion"></param>
+        /// <param name="ubicacionPieza"></param>
+        /// <returns></returns>
+        DatosPieza BuildPieza(long id, string nombre, string descripcion, DatosUbicacionPieza ubicacionPieza = null);
+
+        /// <summary>
+        /// Build datos aceite
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="nombre"></param>
+        /// <param name="descripcion"></param>
+        /// <param name="viscosidadSAEBajaTemperatura"></param>
+        /// <param name="viscosidadSAEAltaTemperatura"></param>
+        /// <returns></returns>
+        DatosAceite BuildAceite(long id, string nombre, string descripcion, int viscosidadSAEBajaTemperatura, int viscosidadSAEAltaTemperatura);
+
+        /// <summary>
+        /// Build datos repuesto
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="codigoIdentificador"></param>
+        /// <param name="marca"></param>
+        /// <param name="targetMantenimiento"></param>
+        /// <returns></returns>
+        DatosRepuesto BuildRepuesto(long id, string codigoIdentificador, DatosMarca marca, DatosEntidadBase<long> targetMantenimiento);
+
+        /// <summary>
+        /// Build datos kit
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="nombre"></param>
+        /// <param name="descripcion"></param>
+        /// <param name="marca"></param>
+        /// <param name="repuestos"></param>
+        /// <returns></returns>
+        DatosKit BuildKit(long id, string nombre, string descripcion, DatosMarca marca, IReadOnlyCollection<DatosRepuesto> repuestos);
+
+        /// <summary>
+        /// Build datos periodicidad mantenimiento
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="repuesto"></param>
+        /// <param name="kilometros"></param>
+        /// <param name="anios"></param>
+        /// <returns></returns>
+        DatosPeriodicidadMantenimiento BuildPeriodicidadMantenimiento(long id, DatosRepuesto repuesto, long? kilometros = null, int? anios = null);
+
+        /// <summary>
+        /// Build datos entidad reparadora
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="nombre"></param>
+        /// <param name="tipoEntidadReparadora"></param>
+        /// <returns></returns>
+        DatosEntidadReparadora BuildEntidadReparadora(long id, string nombre, DatosEntidad tipoEntidadReparadora);
+
+        /// <summary>
+        /// Build datos grupo modelo
+        /// </summary>
+        /// <param name="id"></param>
+        /// <param name="nombre"></param>
+        /// <param name="marca"></param>
+        /// <param name="modelos"></param>
+        /// <returns></returns>
+        DatosGrupoModelo BuildGrupoModelo(long id, string nombre, DatosMarca marca, IReadOnlyCollection<DatosModeloVehiculo> modelos);
     }
 }

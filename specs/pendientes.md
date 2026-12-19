@@ -24,10 +24,13 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 - **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
 - **Tipo de cambio**: si las monedas de origen y destino pueden ser iguales (la validación existe pero está desactivada) y el sentido del coeficiente.
 - **EquipamientosAirbags / UbicacionesPieza**: si estos catálogos calculados se pueden modificar o borrar.
-- **Geografía de Uruguay**: no tiene partidos ni localidades cargados.
+- **Avisos por repuesto o por pieza**: los próximos mantenimientos se controlan por repuesto. Si el usuario registra el cambio con un repuesto específico (un filtro de una marca determinada), el genérico recomendado sigue figurando como vencido. Con los repuestos genéricos de los datos iniciales se va a notar más. Falta decidir si un reemplazo debería contar para todos los repuestos de la misma pieza.
+- **Códigos postales**: las localidades de los datos iniciales tienen el CPA vacío, aunque es obligatorio en las altas. Modificar una obliga a completarlo.
+- **Vehículos usados sin historial**: al cargar un auto con años y kilómetros, casi todos los repuestos recomendados figuran como vencidos hasta registrar sus cambios. Es la regla definida en la 0.12.0, pero con las recomendaciones iniciales aparece desde el primer auto.
 
 ## Seguridad y operación
 
+- **Ampliar los datos iniciales en bases con datos propios**: los datos iniciales usan Ids fijos. Si ya hay registros cargados por la API en una de esas tablas, una migración que agregue datos puede chocar con sus Ids y la API no arrancaría. Antes de publicar una ampliación, hay que revisar los Ids usados en las bases existentes. Vale también para actualizar a la 0.13.0.
 - **Sin refresh token**: al vencer el token (8 h) hay que volver a iniciar sesión.
 - **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
 - **Rutas de log**: las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).

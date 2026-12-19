@@ -2,8 +2,10 @@
 using SiMaVeh.Domain.DataSeed.Fixtures.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Pais.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Partido.FixtureGetters.Argentina;
+using SiMaVeh.Domain.DataSeed.Fixtures.Partido.FixtureGetters.Uruguay;
 using SiMaVeh.Domain.DataSeed.Fixtures.Partido.Interfaces;
 using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.FixtureGetters.Argentina;
+using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.FixtureGetters.Uruguay;
 using SiMaVeh.Domain.DataSeed.Fixtures.Provincia.Interfaces;
 using SiMaVeh.Domain.DataSeed.Models;
 using System.Collections.Generic;
@@ -17,6 +19,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Partido
     {
         private readonly IDatosEntidadBuilder datosEntidadBuilder;
         private readonly IProvinciaFixtureGetter provinciaArgentinaFixtureGetter;
+        private readonly IProvinciaFixtureGetter provinciaUruguayFixtureGetter;
 
         /// <summary>
         /// Constructor
@@ -28,6 +31,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Partido
         {
             this.datosEntidadBuilder = datosEntidadBuilder;
             provinciaArgentinaFixtureGetter = new ProvinciaArgentinaFixtureGetter(this.datosEntidadBuilder, paisFixtureGetter);
+            provinciaUruguayFixtureGetter = new ProvinciaUruguayFixtureGetter(this.datosEntidadBuilder, paisFixtureGetter);
         }
 
         /// <summary>
@@ -60,7 +64,9 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Partido
                 new PartidoSantaFeFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter),
                 new PartidoSantiagoDelEsteroFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter),
                 new PartidoTierraDelFuegoFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter),
-                new PartidoTucumanFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter)
+                new PartidoTucumanFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter),
+                new PartidoCiudadAutonomaDeBuenosAiresFixtureGetter(datosEntidadBuilder, provinciaArgentinaFixtureGetter),
+                new PartidoUruguayFixtureGetter(datosEntidadBuilder, provinciaUruguayFixtureGetter)
             ];
         }
     }

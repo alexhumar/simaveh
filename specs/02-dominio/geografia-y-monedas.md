@@ -2,7 +2,7 @@
 
 ## Jerarquía geográfica
 
-`Pais` → `Provincia` → `Partido` → `Localidad`. La base trae completas las de **Argentina** (23 provincias, con sus partidos o departamentos y sus localidades) y las de **Uruguay** (19 departamentos). Ver [datos iniciales](../03-datos-iniciales.md).
+`Pais` → `Provincia` → `Partido` → `Localidad`. La base trae las de **Argentina** (23 provincias, con sus partidos o departamentos y sus localidades, y la Ciudad Autónoma de Buenos Aires, con sus comunas y barrios) y las de **Uruguay** (19 departamentos, cada uno con un único partido de su mismo nombre y sus localidades; en Montevideo, sus barrios). Ver [datos iniciales](../03-datos-iniciales.md).
 
 Todas son compartidas: cualquier cuenta las ve y solo el Administrador las gestiona.
 
@@ -33,7 +33,7 @@ Primera división del país (provincia en Argentina, departamento en Uruguay). *
 
 ### Partido
 
-Segunda división (partido o departamento). **Entity set**: `Partidos`.
+Segunda división (partido, departamento o comuna). Uruguay no tiene una división equivalente: se usa un partido por departamento, con su mismo nombre. **Entity set**: `Partidos`.
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Validación desactivada: `Provincia` obligatoria.
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
 | Nombre | texto | **Obligatorio** |
-| CPA | texto | **Obligatorio**. Código postal (argentino). No se valida el formato. |
+| CPA | texto | **Obligatorio** en las altas y modificaciones. Código postal (argentino). No se valida el formato. Las localidades de los datos iniciales lo tienen vacío. |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
