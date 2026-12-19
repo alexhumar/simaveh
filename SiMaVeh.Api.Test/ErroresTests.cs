@@ -1,13 +1,16 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.ErrorManagement.Middlewares;
 using SiMaVeh.Api.Test.Helpers;
 using SiMaVeh.Api.Utils.Interfaces;
 using System;
+using System.IO;
 using System.Net;
 using System.Text.Json;
 using System.Threading;
@@ -50,6 +53,34 @@ namespace SiMaVeh.Api.Test
             Assert.Equal([MensajesApi.ErrorInesperado], json.RootElement.Deserialize<string[]>());
             //El detalle de la excepcion queda en el log, no en la respuesta.
             Assert.DoesNotContain("Falla de prueba", json.RootElement.GetRawText());
+        }
+
+        [Fact]
+        public async Task ViolacionDeClaveForanea_Responde409ConElMensaje()
+        {
+            //Lo que lanza EF con Npgsql al borrar un registro referenciado (la base InMemory de los tests no tiene claves foraneas).
+            var violacion = new DbUpdateException("Falla de prueba",
+                new PostgresException("Falla de prueba", "ERROR", "ERROR", PostgresErrorCodes.ForeignKeyViolation));
+            var contexto = new DefaultHttpContext();
+            contexto.Response.Body = new MemoryStream();
+
+            await Middleware(_ => throw violacion).InvokeAsync(contexto);
+
+            Assert.Equal(StatusCodes.Status409Conflict, contexto.Response.StatusCode);
+            contexto.Response.Body.Position = 0;
+            Assert.Equal([MensajesApi.RegistroEnUso], await JsonSerializer.DeserializeAsync<string[]>(contexto.Response.Body, cancellationToken: Ct));
+        }
+
+        [Fact]
+        public async Task OtroErrorDeLaBase_SigueSiendo500()
+        {
+            var otro = new DbUpdateException("Falla de prueba",
+                new PostgresException("Falla de prueba", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
+            var contexto = new DefaultHttpContext();
+
+            await Middleware(_ => throw otro).InvokeAsync(contexto);
+
+            Assert.Equal(StatusCodes.Status500InternalServerError, contexto.Response.StatusCode);
         }
 
         [Fact]

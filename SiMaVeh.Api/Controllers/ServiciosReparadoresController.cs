@@ -130,7 +130,7 @@ namespace SiMaVeh.Api.Controllers
         {
             var resultado = HttpStatusCode.NotImplemented;
             var mantenimientoCollectionName = entityTypeGetter.GetCollectionNameAsString<Mantenimiento, long>();
-            var vehiculoTypeName = entityTypeGetter.GetCollectionNameAsString<Vehiculo, long>();
+            var vehiculoTypeName = entityTypeGetter.GetTypeAsString<Vehiculo, long>();
             var entidadReparadoraTypeName = entityTypeGetter.GetTypeAsString<EntidadReparadora, long>();
 
             if (navigationProperty.Equals(mantenimientoCollectionName))
