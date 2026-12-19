@@ -8,7 +8,7 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 | --- | --- |
 | **Paginación del servidor vs `$top`** | Las colecciones devuelven a lo sumo 25 elementos por respuesta (`PageSize`). Si un cliente pide `$top=50`, recibe 25 más un `@odata.nextLink`. El front ofrece 50 y 100 filas por página, así que esas opciones mostrarían 25 y la paginación saltearía registros. **A verificar** contra la API levantada; después, decidir si se sube el límite o se ajusta el front. |
 | **Relación simple no vaciable** | No hay `DELETE .../Navegacion/$ref` para relaciones simples. Una vez asignada (ej. la marca de un grupo), solo se puede reemplazar, no quitar. Además, cambiarla a nulo no tiene efecto en el dominio. |
-| **Borrado de entidades referenciadas** | No hay regla para borrar algo que otras entidades referencian (una Marca con grupos, un País con provincias). Según lo cargado en memoria, la referencia puede quedar en nulo o fallar con un 500. |
+| **Borrado de entidades referenciadas** | No hay regla para borrar algo que otras entidades referencian (una Marca con grupos, un País con provincias). Según lo cargado en memoria, la referencia puede quedar en nulo o fallar con un 409 (registro relacionado con otros datos). |
 | **Altas con relaciones no atómicas** | Crear una entidad con relaciones son varios pedidos (POST + `$ref`). Si falla un `$ref`, queda creada sin esa relación. |
 | **Contrato: textos marcados como opcionales** | El contrato no refleja la obligatoriedad que imponen los validadores. |
 | **Formato del 400** | El contrato declara `string[]`, pero en las rutas OData llega como `{ value: string[] }`. |

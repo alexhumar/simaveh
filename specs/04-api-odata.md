@@ -79,6 +79,7 @@ Todas las colecciones admiten:
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
+| 409 | La base rechaza el cambio por una clave foránea: por ejemplo, borrar una Marca que tiene grupos de modelo | `["El registro está relacionado con otros datos: primero hay que quitar o reasignar esas relaciones."]` |
 | 501 | Operación `$ref` no soportada para esa navegación | Vacío |
 | 429 | Demasiados intentos de login desde la misma IP ([05](05-seguridad.md#login)) | `["Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar."]`, con el encabezado `Retry-After` |
 | 500 | Error inesperado | JSON: `["Se produjo un error inesperado. Consulte el log de SiMaVeh."]`. El detalle queda en el log. Si el cliente cortó el pedido, no se responde nada ni se registra como error. |

@@ -22,7 +22,7 @@
 ### Borrado
 
 - Las relaciones son opcionales (claves foráneas que aceptan nulos). Las tablas intermedias y las de los tipos concretos se borran en cascada con su entidad.
-- **Sin definir**: qué pasa al borrar una entidad referenciada por otras (por ejemplo, una Marca con grupos de modelo). Depende de si EF tiene cargados los dependientes: puede quedar la referencia en nulo o fallar por la clave foránea (500). No hay regla de negocio explícita. Ver [pendientes](pendientes.md).
+- **Sin definir**: qué pasa al borrar una entidad referenciada por otras (por ejemplo, una Marca con grupos de modelo). Depende de si EF tiene cargados los dependientes: puede quedar la referencia en nulo o fallar por la clave foránea, que responde 409 con un mensaje que lo explica ([04](04-api-odata.md#errores)). No hay regla de negocio explícita. Ver [pendientes](pendientes.md).
 
 ## Arranque
 
