@@ -49,7 +49,7 @@ Interfaz web (simaveh-ui) ──HTTP/JSON──► SiMaVeh.Api ──► SiMaVeh
 | **DataAccess** | Persistencia con EF Core (contexto del dominio y contexto de identidad), filtros de propiedad por cuenta, seed, migraciones, operaciones de relaciones. |
 | **Api** | Endpoints OData y de autenticación, seguridad (JWT, roles, propiedad), contrato OpenAPI, manejo de errores. |
 
-Tecnologías: .NET 10 (LTS), ASP.NET Core, OData 8, EF Core 10 con Npgsql (PostgreSQL), ASP.NET Identity, JWT, FluentValidation, Lamar (inyección de dependencias), NLog, xUnit v3.
+Tecnologías: .NET 10 (LTS), ASP.NET Core, OData 9, EF Core 10 con Npgsql (PostgreSQL), ASP.NET Identity, JWT, FluentValidation, Lamar (inyección de dependencias), NLog, xUnit v3.
 
 ## Principios del modelo
 

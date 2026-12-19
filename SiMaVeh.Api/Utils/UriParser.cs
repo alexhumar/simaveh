@@ -39,7 +39,7 @@ namespace SiMaVeh.Api.Utils
                 }
 
                 //El entity set tiene que ser del tipo de la navegacion (o de un derivado: Automoviles para Vehiculo).
-                var tipo = edmModel.GetAnnotationValue<ClrTypeAnnotation>(entitySet.EntitySet.EntityType())?.ClrType;
+                var tipo = edmModel.GetAnnotationValue<ClrTypeAnnotation>(entitySet.EntitySet.EntityType)?.ClrType;
                 if (tipo == null || !typeof(TRelatedBe).IsAssignableFrom(tipo))
                 {
                     return false;

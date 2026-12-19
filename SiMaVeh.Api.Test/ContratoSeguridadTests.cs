@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato;
 using SiMaVeh.Domain.Constants;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Text.RegularExpressions;
 
 namespace SiMaVeh.Api.Test
@@ -23,15 +23,15 @@ namespace SiMaVeh.Api.Test
 
         private OpenApiDocument Documento => fixture.Documento;
 
-        private OpenApiOperation Operacion(string path, OperationType metodo) => Documento.Paths[path].Operations[metodo];
+        private OpenApiOperation Operacion(string path, HttpMethod metodo) => Documento.Paths[path].Operations[metodo];
 
         private static IEnumerable<string> Roles(OpenApiOperation operacion) =>
-            operacion.Extensions.TryGetValue(ExtensionesContrato.Roles, out var valor)
-                ? ((OpenApiArray)valor).Cast<OpenApiString>().Select(s => s.Value)
+            operacion.Extensions?.TryGetValue(ExtensionesContrato.Roles, out var valor) == true
+                ? ((JsonNodeExtension)valor).Node.AsArray().Select(s => s.GetValue<string>())
                 : [];
 
         private static bool RequiereBearer(OpenApiOperation operacion) =>
-            operacion.Security.Any(r => r.Keys.Any(k => k.Reference?.Id == "bearer"));
+            operacion.Security?.Any(r => r.Keys.Any(k => k.Reference.Id == "bearer")) == true;
 
         [Fact]
         public void Contrato_DeclaraElEsquemaBearer()
@@ -59,35 +59,35 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void OperacionesAnonimas_NoRequierenAutenticacion()
         {
-            Assert.False(RequiereBearer(Operacion("/auth/login", OperationType.Post)));
-            Assert.False(RequiereBearer(Operacion("/version", OperationType.Get)));
+            Assert.False(RequiereBearer(Operacion("/auth/login", HttpMethod.Post)));
+            Assert.False(RequiereBearer(Operacion("/version", HttpMethod.Get)));
         }
 
         [Fact]
         public void Lecturas_NoDeclaranRoles()
         {
-            Assert.Empty(Roles(Operacion($"{Prefijo}/Paises", OperationType.Get)));
-            Assert.False(Operacion($"{Prefijo}/Paises", OperationType.Get).Responses.ContainsKey("403"));
+            Assert.Empty(Roles(Operacion($"{Prefijo}/Paises", HttpMethod.Get)));
+            Assert.False(Operacion($"{Prefijo}/Paises", HttpMethod.Get).Responses.ContainsKey("403"));
         }
 
         [Theory]
-        [InlineData("/Paises", OperationType.Post, false)]
-        [InlineData("/Monedas({Id})", OperationType.Patch, false)]
-        [InlineData("/Marcas({Id})/{navigationProperty}/$ref", OperationType.Post, false)]
-        [InlineData("/Automoviles", OperationType.Post, true)]
-        [InlineData("/Mantenimientos({Id})", OperationType.Delete, true)]
-        [InlineData("/ServiciosReparadores({Id})/{navigationProperty}/$ref", OperationType.Put, true)]
-        [InlineData("/ServiciosReparadores", OperationType.Post, false)]
-        [InlineData("/Mantenimientos", OperationType.Post, false)]
-        [InlineData("/Usuarios", OperationType.Post, false)]
-        [InlineData("/Usuarios({Id})", OperationType.Patch, true)]
-        [InlineData("/Usuarios({Id})", OperationType.Delete, false)]
-        [InlineData("/Automoviles({Id})/ServiciosReparadores", OperationType.Post, true)]
-        [InlineData("/ServiciosReparadores({Id})/Mantenimientos", OperationType.Post, true)]
-        [InlineData("/Usuarios({Id})/Telefonos", OperationType.Post, true)]
-        public void Escrituras_DeclaranLosRolesDeLaMatriz(string path, OperationType metodo, bool usoDiario)
+        [InlineData("/Paises", "POST", false)]
+        [InlineData("/Monedas({Id})", "PATCH", false)]
+        [InlineData("/Marcas({Id})/{navigationProperty}/$ref", "POST", false)]
+        [InlineData("/Automoviles", "POST", true)]
+        [InlineData("/Mantenimientos({Id})", "DELETE", true)]
+        [InlineData("/ServiciosReparadores({Id})/{navigationProperty}/$ref", "PUT", true)]
+        [InlineData("/ServiciosReparadores", "POST", false)]
+        [InlineData("/Mantenimientos", "POST", false)]
+        [InlineData("/Usuarios", "POST", false)]
+        [InlineData("/Usuarios({Id})", "PATCH", true)]
+        [InlineData("/Usuarios({Id})", "DELETE", false)]
+        [InlineData("/Automoviles({Id})/ServiciosReparadores", "POST", true)]
+        [InlineData("/ServiciosReparadores({Id})/Mantenimientos", "POST", true)]
+        [InlineData("/Usuarios({Id})/Telefonos", "POST", true)]
+        public void Escrituras_DeclaranLosRolesDeLaMatriz(string path, string metodo, bool usoDiario)
         {
-            var operacion = Operacion(Prefijo + path, metodo);
+            var operacion = Operacion(Prefijo + path, HttpMethod.Parse(metodo));
 
             var esperado = usoDiario ? new[] { Constants.Roles.Administrador, Constants.Roles.Usuario } : [Constants.Roles.Administrador];
             Assert.Equal(esperado, Roles(operacion));
@@ -113,18 +113,18 @@ namespace SiMaVeh.Api.Test
             var cuenta = Documento.Components.Schemas["Cuenta"];
 
             Assert.Equal(["bloqueada", "debeCambiarPassword", "email", "id", "roles", "usuario", "usuarioId"], cuenta.Properties.Keys.OrderBy(k => k, StringComparer.Ordinal));
-            Assert.Equal(["Administrador", "Usuario"], cuenta.Properties["roles"].Items.Enum.Cast<OpenApiString>().Select(s => s.Value));
-            Assert.Equal("RespuestaLogin", Operacion("/auth/login", OperationType.Post).Responses["200"].Content["application/json"].Schema.Reference.Id);
+            Assert.Equal(["Administrador", "Usuario"], cuenta.Properties["roles"].Items.Enum.Select(s => s.GetValue<string>()));
+            Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(Operacion("/auth/login", HttpMethod.Post).Responses["200"].Content["application/json"].Schema));
         }
 
         [Fact]
         public void CambiarPassword_DevuelveUnaSesionNueva()
         {
-            var operacion = Operacion("/auth/cambiar-password", OperationType.Post);
+            var operacion = Operacion("/auth/cambiar-password", HttpMethod.Post);
 
             //El cambio invalida el token vigente: responde 200 con un token nuevo (no 204).
             Assert.False(operacion.Responses.ContainsKey("204"));
-            Assert.Equal("RespuestaLogin", operacion.Responses["200"].Content["application/json"].Schema.Reference.Id);
+            Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(operacion.Responses["200"].Content["application/json"].Schema));
         }
 
         [Fact]
@@ -174,16 +174,16 @@ namespace SiMaVeh.Api.Test
         [Fact]
         public void ProximosMantenimientos_RequiereSesionYDescribeLosEsquemas()
         {
-            var operacion = Operacion("/" + UriConstants.ProximosMantenimientos, OperationType.Get);
+            var operacion = Operacion("/" + UriConstants.ProximosMantenimientos, HttpMethod.Get);
 
             Assert.True(RequiereBearer(operacion));
             Assert.True(operacion.Responses.ContainsKey("401"));
             Assert.True(operacion.Responses.ContainsKey("404"));
             Assert.Empty(Roles(operacion));
             Assert.Equal("vehiculoId", Assert.Single(operacion.Parameters).Name);
-            Assert.Equal("ProximoMantenimiento", operacion.Responses["200"].Content["application/json"].Schema.Items.Reference.Id);
-            Assert.Equal(["Vencido", "Proximo", "AlDia"], Documento.Components.Schemas["EstadoProximoMantenimiento"].Enum.Cast<OpenApiString>().Select(s => s.Value));
-            Assert.Equal("EstadoProximoMantenimiento", Documento.Components.Schemas["ProximoMantenimiento"].Properties["estado"].Reference.Id);
+            Assert.Equal("ProximoMantenimiento", ContratoFixture.IdReferencia(operacion.Responses["200"].Content["application/json"].Schema.Items));
+            Assert.Equal(["Vencido", "Proximo", "AlDia"], Documento.Components.Schemas["EstadoProximoMantenimiento"].Enum.Select(s => s.GetValue<string>()));
+            Assert.Equal("EstadoProximoMantenimiento", ContratoFixture.IdReferencia(Documento.Components.Schemas["ProximoMantenimiento"].Properties["estado"]));
         }
 
         [Fact]
@@ -213,10 +213,10 @@ namespace SiMaVeh.Api.Test
         [InlineData("/Usuarios({Id})/Telefonos", "Telefono")]
         public void AltasDesdeElPadre_DescribenCuerpoYRespuesta(string path, string tipo)
         {
-            var operacion = Operacion(Prefijo + path, OperationType.Post);
+            var operacion = Operacion(Prefijo + path, HttpMethod.Post);
 
-            Assert.EndsWith(tipo, operacion.RequestBody.Content["application/json"].Schema.Reference.Id);
-            Assert.EndsWith(tipo, operacion.Responses["201"].Content["application/json"].Schema.Reference.Id);
+            Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.RequestBody.Content["application/json"].Schema));
+            Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.Responses["201"].Content["application/json"].Schema));
             Assert.True(operacion.Responses.ContainsKey("404"));
         }
     }

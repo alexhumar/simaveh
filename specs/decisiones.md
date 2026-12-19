@@ -4,6 +4,22 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-19 — Actualización conservadora de los paquetes (API 0.12.2)
+
+Los paquetes con versión mayor nueva habían quedado postergados al pasar a .NET 10. El usuario pidió abordarlos paso a paso, **quedándose en .NET 10** y solo con versiones que demuestren estabilidad.
+
+- **Criterio para elegir versiones**: línea mayor con más de 6 meses, versión con más de 60 días publicada, sin vulnerabilidades conocidas y con soporte alineado a .NET 10. Ante la duda, no se actualiza.
+- **NLog 6.2.2**. Los archivos de log conservan el nombre, la rotación diaria y los 30 días de historia.
+- **FluentValidation 12.2.0, con un filtro propio** en lugar de `FluentValidation.AspNetCore`, que está en desuso y no tiene versión para la 12. Las respuestas no cambian. Descartado: `SharpGrip.FluentValidation.AutoValidation`, la alternativa que sugiere la documentación, porque es de un tercero y tiene una sola versión para .NET 10.
+- **OData 9.5.0** (con `Microsoft.OData.Core` 8.4.4). Reemplaza a la 8.4.1, que se había tomado recién publicada. Dos cambios visibles, sin efecto en los clientes: las tildes de los mensajes de error en JSON van sin escapar (`debería` en lugar de `deber\u00eda`) y `$metadata` escribe `Scale="variable"` en minúscula.
+- **Microsoft.OpenApi 2.12.2** (con `Microsoft.OpenApi.OData` 2.2.1). El soporte de la 1.x venció en noviembre de 2026. El contrato sigue siendo OpenAPI 3.0 y el cliente que genera el front es idéntico.
+- **Sube solo el parche** (0.12.2, decisión del usuario): no hay funcionalidad nueva ni cambia lo que usan los clientes del contrato.
+- **No se actualizaron**, por el criterio anterior:
+  - .NET 11, EF Core 11 y Npgsql 11: decisión del usuario.
+  - Swagger UI 11 y Microsoft.OpenApi 3: están alineadas con ASP.NET Core 11.
+  - OData 9.7 y `Microsoft.OData.Core` 8.5: recién publicadas. Además, la 9.7.1 ignora sin avisar el `Id` en el cuerpo de un PATCH, y la API tiene que responder 400.
+  - OData 10: en versión preliminar.
+
 ## 2026-12-10 — Correcciones de la suite e2e (API 0.12.1)
 
 Defectos que encontró la suite de tests end-to-end (`simaveh-e2e/specs/defectos.md`, D-001 a D-003); el usuario pidió corregirlos.

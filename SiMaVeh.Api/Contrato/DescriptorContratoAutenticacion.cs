@@ -1,9 +1,10 @@
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Text.Json.Nodes;
 
 namespace SiMaVeh.Api.Contrato
 {
@@ -39,9 +40,9 @@ namespace SiMaVeh.Api.Contrato
         {
             AgregarEsquemas(documento.Components.Schemas);
 
-            documento.Paths[$"{Auth}/{UriConstants.AuthLogin}"] = Item(OperationType.Post, new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthLogin}"] = Item(HttpMethod.Post, new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagAuth }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
                 OperationId = "Auth.Login",
                 Summary = "Inicia sesion y devuelve un token JWT.",
                 RequestBody = Cuerpo(EsquemaSolicitudLogin),
@@ -54,17 +55,17 @@ namespace SiMaVeh.Api.Contrato
                 }
             });
 
-            documento.Paths[$"{Auth}/{UriConstants.AuthMe}"] = Item(OperationType.Get, Protegida(new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthMe}"] = Item(HttpMethod.Get, Protegida(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagAuth }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
                 OperationId = "Auth.Me",
                 Summary = "Cuenta de la sesion actual.",
                 Responses = new OpenApiResponses { ["200"] = Json("Cuenta actual.", Ref(EsquemaCuenta)) }
             }));
 
-            documento.Paths[$"{Auth}/{UriConstants.AuthCambiarPassword}"] = Item(OperationType.Post, Protegida(new OpenApiOperation
+            documento.Paths[$"{Auth}/{UriConstants.AuthCambiarPassword}"] = Item(HttpMethod.Post, Protegida(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagAuth }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
                 OperationId = "Auth.CambiarPassword",
                 Summary = "Cambia la contrasena de la cuenta actual y devuelve un token nuevo (el anterior deja de valer).",
                 RequestBody = Cuerpo(EsquemaCambioPassword),
@@ -75,20 +76,20 @@ namespace SiMaVeh.Api.Contrato
                 }
             }));
 
-            var cuentas = new OpenApiPathItem();
-            cuentas.Operations[OperationType.Get] = Administrador(new OpenApiOperation
+            var cuentas = new OpenApiPathItem { Operations = [] };
+            cuentas.Operations[HttpMethod.Get] = Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.ListCuentas",
                 Summary = "Lista las cuentas de acceso.",
                 Responses = new OpenApiResponses
                 {
-                    ["200"] = Json("Cuentas.", new OpenApiSchema { Type = "array", Items = Ref(EsquemaCuenta) })
+                    ["200"] = Json("Cuentas.", new OpenApiSchema { Type = JsonSchemaType.Array, Items = Ref(EsquemaCuenta) })
                 }
             });
-            cuentas.Operations[OperationType.Post] = Administrador(new OpenApiOperation
+            cuentas.Operations[HttpMethod.Post] = Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.CreateCuenta",
                 Summary = "Crea una cuenta de acceso (la contrasena queda marcada para cambiar).",
                 RequestBody = Cuerpo(EsquemaAltaCuenta),
@@ -100,10 +101,10 @@ namespace SiMaVeh.Api.Contrato
             });
             documento.Paths[Cuentas] = cuentas;
 
-            var cuenta = new OpenApiPathItem();
-            cuenta.Operations[OperationType.Get] = Administrador(new OpenApiOperation
+            var cuenta = new OpenApiPathItem { Operations = [] };
+            cuenta.Operations[HttpMethod.Get] = Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.GetCuenta",
                 Summary = "Obtiene una cuenta.",
                 Parameters = [ParametroId()],
@@ -113,9 +114,9 @@ namespace SiMaVeh.Api.Contrato
                     ["404"] = new OpenApiResponse { Description = "No existe la cuenta." }
                 }
             });
-            cuenta.Operations[OperationType.Put] = Administrador(new OpenApiOperation
+            cuenta.Operations[HttpMethod.Put] = Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.UpdateCuenta",
                 Summary = "Modifica email, rol, bloqueo y Usuario vinculado.",
                 Parameters = [ParametroId()],
@@ -127,9 +128,9 @@ namespace SiMaVeh.Api.Contrato
                     ["404"] = new OpenApiResponse { Description = "No existe la cuenta." }
                 }
             });
-            cuenta.Operations[OperationType.Delete] = Administrador(new OpenApiOperation
+            cuenta.Operations[HttpMethod.Delete] = Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.DeleteCuenta",
                 Summary = "Borra una cuenta (no la propia ni el ultimo administrador activo).",
                 Parameters = [ParametroId()],
@@ -142,9 +143,9 @@ namespace SiMaVeh.Api.Contrato
             });
             documento.Paths[$"{Cuentas}/{{id}}"] = cuenta;
 
-            documento.Paths[$"{Cuentas}/{{id}}/{UriConstants.AuthCuentasPassword}"] = Item(OperationType.Post, Administrador(new OpenApiOperation
+            documento.Paths[$"{Cuentas}/{{id}}/{UriConstants.AuthCuentasPassword}"] = Item(HttpMethod.Post, Administrador(new OpenApiOperation
             {
-                Tags = [new OpenApiTag { Name = TagCuentas }],
+                Tags = new HashSet<OpenApiTagReference> { new(TagCuentas) },
                 OperationId = "Cuentas.RestablecerPassword",
                 Summary = "Restablece la contrasena de una cuenta (queda marcada para cambiar).",
                 Parameters = [ParametroId()],
@@ -158,27 +159,23 @@ namespace SiMaVeh.Api.Contrato
             }));
         }
 
-        private static void AgregarEsquemas(IDictionary<string, OpenApiSchema> esquemas)
+        private static void AgregarEsquemas(IDictionary<string, IOpenApiSchema> esquemas)
         {
-            static OpenApiSchema Texto(bool nullable = false) => new() { Type = "string", Nullable = nullable };
-            static OpenApiSchema Rol() => new() { Type = "string", Enum = [.. Roles.Todos.Select(r => new OpenApiString(r))] };
+            static OpenApiSchema Texto(bool nullable = false) => new() { Type = nullable ? JsonSchemaType.String | JsonSchemaType.Null : JsonSchemaType.String };
+            static OpenApiSchema Rol() => new() { Type = JsonSchemaType.String, Enum = [.. Roles.Todos.Select(r => (JsonNode)r)] };
             //Con rol Usuario hay que indicar usuarioId (existente) o nuevoUsuario (se crea en el mismo paso), no ambos.
-            static OpenApiSchema NuevoUsuario() => new()
-            {
-                Reference = new OpenApiReference { Type = ReferenceType.Schema, Id = EsquemaNuevoUsuario },
-                Nullable = true
-            };
-            static OpenApiSchema IdUsuario() => new() { Type = "integer", Format = "int64", Nullable = true, Description = "Id del Usuario del dominio vinculado." };
+            static OpenApiSchemaReference NuevoUsuario() => Ref(EsquemaNuevoUsuario);
+            static OpenApiSchema IdUsuario() => new() { Type = JsonSchemaType.Integer | JsonSchemaType.Null, Format = "int64", Description = "Id del Usuario del dominio vinculado." };
 
             esquemas[EsquemaCuenta] = Objeto(new()
             {
-                ["id"] = new() { Type = "integer", Format = "int64" },
+                ["id"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" },
                 ["usuario"] = Texto(),
                 ["email"] = Texto(nullable: true),
-                ["roles"] = new() { Type = "array", Items = Rol() },
+                ["roles"] = new OpenApiSchema { Type = JsonSchemaType.Array, Items = Rol() },
                 ["usuarioId"] = IdUsuario(),
-                ["bloqueada"] = new() { Type = "boolean" },
-                ["debeCambiarPassword"] = new() { Type = "boolean", Description = "La contrasena fue asignada por otra persona y conviene cambiarla." }
+                ["bloqueada"] = new OpenApiSchema { Type = JsonSchemaType.Boolean },
+                ["debeCambiarPassword"] = new OpenApiSchema { Type = JsonSchemaType.Boolean, Description = "La contrasena fue asignada por otra persona y conviene cambiarla." }
             }, "id", "usuario", "roles", "bloqueada", "debeCambiarPassword");
 
             esquemas[EsquemaSolicitudLogin] = Objeto(new() { ["usuario"] = Texto(), ["password"] = Texto() }, "usuario", "password");
@@ -186,7 +183,7 @@ namespace SiMaVeh.Api.Contrato
             esquemas[EsquemaRespuestaLogin] = Objeto(new()
             {
                 ["token"] = Texto(),
-                ["expiraEn"] = new() { Type = "string", Format = "date-time" },
+                ["expiraEn"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
                 ["cuenta"] = Ref(EsquemaCuenta)
             }, "token", "expiraEn", "cuenta");
 
@@ -206,7 +203,7 @@ namespace SiMaVeh.Api.Contrato
             {
                 ["email"] = Texto(nullable: true),
                 ["rol"] = Rol(),
-                ["bloqueada"] = new() { Type = "boolean" },
+                ["bloqueada"] = new OpenApiSchema { Type = JsonSchemaType.Boolean },
                 ["usuarioId"] = IdUsuario(),
                 ["nuevoUsuario"] = NuevoUsuario()
             }, "rol", "bloqueada");
@@ -234,11 +231,9 @@ namespace SiMaVeh.Api.Contrato
             return operacion;
         }
 
-        private static OpenApiPathItem Item(OperationType metodo, OpenApiOperation operacion)
+        private static OpenApiPathItem Item(HttpMethod metodo, OpenApiOperation operacion)
         {
-            var item = new OpenApiPathItem();
-            item.Operations[metodo] = operacion;
-            return item;
+            return new OpenApiPathItem { Operations = new() { [metodo] = operacion } };
         }
 
         private static OpenApiParameter ParametroId() => new()
@@ -246,17 +241,17 @@ namespace SiMaVeh.Api.Contrato
             Name = "id",
             In = ParameterLocation.Path,
             Required = true,
-            Schema = new OpenApiSchema { Type = "integer", Format = "int64" }
+            Schema = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64" }
         };
 
-        private static OpenApiSchema Objeto(Dictionary<string, OpenApiSchema> propiedades, params string[] requeridas) => new()
+        private static OpenApiSchema Objeto(Dictionary<string, IOpenApiSchema> propiedades, params string[] requeridas) => new()
         {
-            Type = "object",
+            Type = JsonSchemaType.Object,
             Properties = propiedades,
             Required = new HashSet<string>(requeridas)
         };
 
-        private static OpenApiSchema Ref(string id) => new() { Reference = new OpenApiReference { Type = ReferenceType.Schema, Id = id } };
+        private static OpenApiSchemaReference Ref(string id) => new(id);
 
         private static OpenApiRequestBody Cuerpo(string esquema) => new()
         {
@@ -264,7 +259,7 @@ namespace SiMaVeh.Api.Contrato
             Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = Ref(esquema) } }
         };
 
-        private static OpenApiResponse Json(string descripcion, OpenApiSchema esquema) => new()
+        private static OpenApiResponse Json(string descripcion, IOpenApiSchema esquema) => new()
         {
             Description = descripcion,
             Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = esquema } }
