@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.OData.Formatter.Deserialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OData.Edm;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Api.ErrorManagement;
 using SiMaVeh.Api.Model;
 using SiMaVeh.Api.Utils;
 
@@ -30,6 +31,8 @@ namespace SiMaVeh.Api.Extensions
                 {
                     mvcOptions.AgregarFiltrosSeguridad();
                     mvcOptions.Filters.Add<FiltroValidacion>();
+                    //Todo 400 responde una lista de mensajes, tambien en las rutas OData.
+                    mvcOptions.Filters.Add<FiltroFormatoErrores>();
                 })
                 .AddOData(opciones => opciones.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel,
                     servicios => servicios.AddSingleton<ODataResourceDeserializer, DeserializadorSinRelaciones>()));

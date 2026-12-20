@@ -12,6 +12,8 @@ using SiMaVeh.Api.Utils.Interfaces;
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +21,7 @@ using System.Threading.Tasks;
 namespace SiMaVeh.Api.Test
 {
     /// <summary>
-    /// Manejo de las excepciones no controladas (<see cref="ResponseExceptionMiddleware"/>).
+    /// Manejo de las excepciones no controladas (<see cref="ResponseExceptionMiddleware"/>) y formato de los 400.
     /// </summary>
     public class ErroresTests
     {
@@ -114,5 +116,97 @@ namespace SiMaVeh.Api.Test
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 Middleware(_ => throw new InvalidOperationException("Falla de prueba")).InvokeAsync(contexto));
         }
+
+        #region Formato del 400
+
+        public static TheoryData<string, string, string, string> PedidosInvalidos => new()
+        {
+            //Nombre del caso, metodo, ruta y cuerpo (null: sin cuerpo).
+            { "POST invalido", "POST", "/simaveh/Marcas", "{\"Nombre\":\"\"}" },
+            { "Cuerpo mal formado", "POST", "/simaveh/Marcas", "{\"Nombre\":" },
+            { "Propiedad desconocida", "POST", "/simaveh/Marcas", "{\"NoExiste\":1}" },
+            { "Relacion en el cuerpo", "POST", "/simaveh/Paises", "{\"Nombre\":\"P\",\"Provincias\":[{\"Nombre\":\"P\"}]}" },
+            { "PATCH de la clave", "PATCH", "/simaveh/Marcas(1)", "{\"Id\":5}" },
+            { "PUT con otra clave", "PUT", "/simaveh/Marcas(1)", "{\"Id\":2,\"Nombre\":\"Otra\"}" },
+            { "Enlace de $ref invalido", "PUT", "/simaveh/Provincias(1)/Pais/$ref", "{\"@odata.id\":\"http://localhost/simaveh/Marcas\"}" },
+            { "$filter invalido", "GET", "/simaveh/Marcas?$filter=NoExiste eq 1", null },
+            { "$top invalido", "GET", "/simaveh/Marcas?$top=abc", null },
+            { "$orderby invalido", "GET", "/simaveh/Marcas?$orderby=NoExiste", null },
+            { "/auth invalido", "POST", "/auth/cuentas", "{}" }
+        };
+
+        /// <summary>
+        /// Todo 400 responde la lista de mensajes en JSON plano (sin el envoltorio de OData ni detalle interno), en las
+        /// rutas OData y fuera de ellas.
+        /// </summary>
+        [Theory]
+        [MemberData(nameof(PedidosInvalidos))]
+        public async Task PedidoInvalido_Responde400ConUnaListaDeMensajes(string caso, string metodo, string ruta, string cuerpo)
+        {
+            using var host = await HostDePrueba.CrearAsync();
+            using var admin = await host.ClienteConAsync(Roles.Administrador);
+            using var pedido = new HttpRequestMessage(new HttpMethod(metodo), ruta);
+            if (cuerpo != null)
+            {
+                pedido.Content = new StringContent(cuerpo, Encoding.UTF8, "application/json");
+            }
+
+            var respuesta = await admin.SendAsync(pedido, Ct);
+
+            Assert.True(respuesta.StatusCode == HttpStatusCode.BadRequest, caso);
+            Assert.Equal("application/json", respuesta.Content.Headers.ContentType?.MediaType);
+            Assert.DoesNotContain(respuesta.Content.Headers.ContentType.Parameters, p => p.Name.StartsWith("odata", StringComparison.OrdinalIgnoreCase));
+            var texto = await respuesta.Content.ReadAsStringAsync(Ct);
+            Assert.DoesNotContain("stacktrace", texto, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Exception", texto);
+            using var json = JsonDocument.Parse(texto);
+            Assert.Equal(JsonValueKind.Array, json.RootElement.ValueKind);
+            var mensajes = json.RootElement.Deserialize<string[]>();
+            Assert.NotEmpty(mensajes);
+            Assert.All(mensajes, m => Assert.False(string.IsNullOrWhiteSpace(m)));
+        }
+
+        [Fact]
+        public async Task EnlaceDeRefInvalido_ExplicaElMotivoConTildesSinEscapar()
+        {
+            using var host = await HostDePrueba.CrearAsync();
+            using var admin = await host.ClienteConAsync(Roles.Administrador);
+
+            var respuesta = await admin.PutAsync("/simaveh/Provincias(1)/Pais/$ref",
+                new StringContent("{\"@odata.id\":\"http://localhost/simaveh/Marcas\"}", Encoding.UTF8, "application/json"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            var texto = await respuesta.Content.ReadAsStringAsync(Ct);
+            Assert.Contains("relación", texto);
+            Assert.Equal([MensajesApi.EnlaceInvalido], JsonSerializer.Deserialize<string[]>(texto));
+        }
+
+        [Fact]
+        public async Task OpcionDeConsultaInvalida_RespondeSoloElMensajeDeOData()
+        {
+            using var host = await HostDePrueba.CrearAsync();
+            using var admin = await host.ClienteConAsync(Roles.Administrador);
+
+            var respuesta = await admin.GetAsync("/simaveh/Marcas?$filter=NoExiste eq 1", Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            var mensaje = Assert.Single(JsonSerializer.Deserialize<string[]>(await respuesta.Content.ReadAsStringAsync(Ct)));
+            Assert.Contains("NoExiste", mensaje);
+        }
+
+        [Fact]
+        public async Task PutConOtraClave_ExplicaElMotivo()
+        {
+            using var host = await HostDePrueba.CrearAsync();
+            using var admin = await host.ClienteConAsync(Roles.Administrador);
+
+            var respuesta = await admin.PutAsync("/simaveh/Marcas(1)",
+                new StringContent("{\"Id\":2,\"Nombre\":\"Otra\"}", Encoding.UTF8, "application/json"), Ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal([MensajesApi.ClaveNoCoincide], JsonSerializer.Deserialize<string[]>(await respuesta.Content.ReadAsStringAsync(Ct)));
+        }
+
+        #endregion
     }
 }

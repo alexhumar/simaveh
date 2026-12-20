@@ -247,6 +247,30 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_EnlacesYOpcionesDeConsultaInvalidosDeclaranEl400ConLaListaDeMensajes()
+        {
+            var listado = Operacion($"{Prefijo}/Provincias", HttpMethod.Get);
+            var porClave = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Get);
+            var cambiarRef = Operacion($"{Prefijo}/GruposModelo({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Put);
+            var agregarRef = Operacion($"{Prefijo}/Marcas({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Post);
+            var borrar = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Delete);
+
+            foreach (var operacion in new[] { listado, porClave, cambiarRef, agregarRef })
+            {
+                Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(operacion.Responses["400"].Content["application/json"].Schema));
+            }
+            Assert.DoesNotContain("400", borrar.Responses.Keys);
+        }
+
+        [Fact]
+        public void Contrato_LaRespuestaDeErrorPorDefectoEsLaListaDeMensajes()
+        {
+            //El error de OData ({ "error": { ... } }) no lo responde la API: 409 y 500 son la lista de mensajes.
+            Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(Documento.Components.Responses["error"].Content["application/json"].Schema));
+            Assert.DoesNotContain(Documento.Components.Schemas.Keys, k => k.Contains("ODataErrors"));
+        }
+
+        [Fact]
         public void Contrato_IncluyeMetadataYVersion()
         {
             Assert.Contains("application/xml", Operacion($"{Prefijo}/$metadata", HttpMethod.Get).Responses["200"].Content.Keys);

@@ -8,7 +8,6 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 | --- | --- |
 | **Borrado de entidades referenciadas** | No hay regla para borrar algo que otras entidades referencian (una Marca con grupos, un País con provincias). Según lo cargado en memoria, la referencia puede quedar en nulo o fallar con un 409 (registro relacionado con otros datos). |
 | **Altas con relaciones no atómicas** | Crear una entidad con relaciones son varios pedidos (POST + `$ref`). Si falla un `$ref`, queda creada sin esa relación. |
-| **Formato del 400** | El contrato declara `string[]`, pero en las rutas OData llega como `{ value: string[] }`. |
 
 ## Reglas de negocio sin definir
 

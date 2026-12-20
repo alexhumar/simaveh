@@ -4,6 +4,14 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-20 — Un solo formato de error: la lista de mensajes (API 0.16.0)
+
+Figuraba como pendiente ("Formato del 400"): el contrato declaraba el 400 como `string[]`, pero en las rutas OData el formateador de OData lo envolvía en `{ "@odata.context": ..., "value": [...] }`. Fuera de OData (`/auth`), el 409 y el 500 ya eran la lista simple, así que el front aceptaba las dos formas. Al relevarlo aparecieron dos casos más: el 400 de un enlace de `$ref` inválido llegaba sin cuerpo, y el de una opción de consulta inválida (`$filter`, `$top`) llegaba como error de OData con el tipo de excepción y el **stack trace**, también en producción.
+
+- **Lista simple en todo** (decisión del usuario): todo error con cuerpo es `["mensaje", ...]`. Lo aplica un filtro global de MVC (`FiltroFormatoErrores`), que convierte cualquier 400 y, para que no tenga que acordarse cada acción, también corre cuando otro filtro corta el pedido. El middleware de excepciones escribe el 409 y el 500 con el mismo `ResultadoErrores`. Se descartó adaptar el contrato al envoltorio de OData: dejaba dos formatos según la ruta.
+- **El `$ref` inválido explica el motivo y la consulta inválida responde solo el mensaje de OData** (decisión del usuario). El detalle interno queda fuera de la respuesta. El mensaje de OData sigue en inglés: traducirlo exigiría reconocer cada error del parser.
+- **Todo declarado en el contrato** (misma decisión): el 400 también en los `$ref` y en las operaciones con opciones de consulta, y la respuesta `default` con la lista, en lugar del error de OData.
+
 ## 2026-12-20 — El tamaño de página se publica en el contrato (API 0.15.0)
 
 Figuraba como pendiente: las colecciones devuelven a lo sumo 25 elementos por respuesta y un `$top` mayor recibe 25 más un `@odata.nextLink`. La suite `simaveh-e2e` lo confirmó (defecto D-004: el listado del front con 50 filas salteaba registros), y el front pasó a ofrecer 10 y 25 filas (UI 0.8.0, decisión del usuario entre subir el límite o limitar el listado).

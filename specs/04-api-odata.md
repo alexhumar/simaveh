@@ -75,7 +75,7 @@ Todas las colecciones admiten:
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, enlace de `$ref` inválido, reglas de cuentas | Lista de mensajes. En las rutas OData llega como `{ "@odata.context": ..., "value": ["mensaje", ...] }`; en `/auth`, como `["mensaje", ...]`. El de un enlace de `$ref` inválido llega vacío. |
+| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
@@ -86,7 +86,7 @@ Todas las colecciones admiten:
 
 Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
 
-**Discrepancia conocida**: el contrato declara el 400 como `string[]`, pero en las rutas OData llega envuelto en `{ "value": [...] }`. Los clientes tienen que aceptar las dos formas.
+**Un solo formato**: todo error con cuerpo (400, 401 del login, 409, 429 y 500) es una lista JSON de mensajes, `["mensaje", ...]`, con `Content-Type: application/json` y las tildes sin escapar. Vale igual en las rutas OData (sin `@odata.context` ni `value`) y fuera de ellas. El contrato lo declara con el esquema `ErroresValidacion`: en el 400 de las operaciones que validan un cuerpo, asignan un `$ref` o aceptan opciones de consulta, y en la respuesta `default` (409 y 500). Hasta la 0.15.0, en las rutas OData el 400 llegaba como `{ "@odata.context": ..., "value": [...] }`, el de un `$ref` inválido llegaba vacío y el de una opción de consulta inválida traía el stack trace.
 
 ## Próximos mantenimientos
 
@@ -126,6 +126,7 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   ```
 
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
+- **Errores**: el 400 se declara con el esquema `ErroresValidacion` (`string[]`) en las operaciones que validan un cuerpo (POST, PUT, PATCH y altas desde el padre), en las que asignan un `$ref` (POST y PUT) y en las que aceptan opciones de consulta. La respuesta `default` (409, 500) usa el mismo esquema, en lugar del error de OData que propone la conversión, que la API no responde ([Errores](#errores)).
 - Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:
   - La forma duplicada con la clave como segmento (`/Provincias/{key}`).
