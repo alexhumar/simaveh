@@ -4,6 +4,15 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-20 — Reglas de validación en el contrato (API 0.14.0)
+
+El front solo conocía las reglas que el contrato expresaba (tipos y rangos de enteros). Las demás (textos obligatorios, mínimos, largos, la fecha de fin de un servicio, los plazos de la periodicidad) las rechazaba la API recién al guardar. Además, el contrato marcaba como opcionales todos los textos (pendiente "Contrato: textos marcados como opcionales").
+
+- **Las reglas salen de los validadores** (decisión del usuario), al generar el contrato (`DescriptorReglasValidacion`). Se descartó copiarlas a mano en el front: se desactualizarían.
+- **Las reglas entre campos también van al contrato** (decisión del usuario), como extensiones propias: `x-simaveh-comparaciones` (comparación con otra propiedad) y `x-simaveh-al-menos-uno` (al menos una de varias propiedades). JSON Schema no tiene una forma simple de expresarlas que los generadores de clientes entiendan.
+- **Para que una regla se pueda publicar, tiene que ser declarativa**. Por eso la de los plazos pasa de un `Must` (un predicado opaco) a la regla propia `AlMenosUno`, que declara sus propiedades, y los plazos dejan el `When(HasValue)`: las comparaciones de FluentValidation ya dan por válido un valor nulo. La validación de la API no cambia.
+- Las reglas condicionales, los predicados y las relaciones obligatorias no se publican. Ver [04 - API OData](04-api-odata.md#contrato-openapi).
+
 ## 2026-12-20 — Las relaciones simples no se vacían
 
 Figuraba como pendiente: no hay `DELETE /Set(k)/Navegacion/$ref` para las relaciones simples, así que una relación asignada (ej. la marca de un grupo de modelo) solo se puede reemplazar, y en las unidireccionales `Cambiar(null)` no tiene efecto. Al analizarlo, vaciarlas no tiene sentido en este dominio.

@@ -1,5 +1,6 @@
 using FluentValidation;
 using SiMaVeh.Domain.Models;
+using SiMaVeh.Domain.Validators.Reglas;
 
 namespace SiMaVeh.Domain.Validators
 {
@@ -24,20 +25,17 @@ namespace SiMaVeh.Domain.Validators
         /// </summary>
         public ValidadorPeriodicidadMantenimiento()
         {
+            //Sin When: las comparaciones dan por valido un plazo sin valor. Sin condiciones, el contrato publica las reglas.
             RuleFor(x => x.Anios)
-                .GreaterThan(0)
-                .When(x => x.Anios.HasValue);
+                .GreaterThan(0);
             RuleFor(x => x.Dias)
-                .GreaterThan(0)
-                .When(x => x.Dias.HasValue);
+                .GreaterThan(0);
             RuleFor(x => x.Kilometros)
-                .GreaterThan(0)
-                .When(x => x.Kilometros.HasValue);
+                .GreaterThan(0);
             RuleFor(x => x.Meses)
-                .GreaterThan(0)
-                .When(x => x.Meses.HasValue);
+                .GreaterThan(0);
             RuleFor(x => x)
-                .Must(x => x.Kilometros.HasValue || x.Dias.HasValue || x.Meses.HasValue || x.Anios.HasValue)
+                .AlMenosUno(x => x.Kilometros, x => x.Dias, x => x.Meses, x => x.Anios)
                 .OverridePropertyName(PropiedadPlazos)
                 .WithMessage(MensajeSinPlazos);
             // RuleFor(x => x.ModeloVehiculo)

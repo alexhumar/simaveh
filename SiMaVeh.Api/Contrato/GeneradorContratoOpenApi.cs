@@ -56,6 +56,7 @@ namespace SiMaVeh.Api.Contrato
         private readonly IDescriptorSeguridadContrato seguridad;
         private readonly IDescriptorContratoAutenticacion autenticacion;
         private readonly IDescriptorContratoProximosMantenimientos proximosMantenimientos;
+        private readonly IDescriptorReglasValidacion reglasValidacion;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -70,10 +71,12 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="seguridad">Esquema bearer, 401 y 403 en las operaciones.</param>
         /// <param name="autenticacion">Operaciones de /auth, que no salen del modelo EDM.</param>
         /// <param name="proximosMantenimientos">Operacion de /mantenimientos-proximos, que no sale del modelo EDM.</param>
+        /// <param name="reglasValidacion">Reglas de los validadores del dominio en los esquemas.</param>
         public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
             IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion,
-            IDescriptorContratoProximosMantenimientos proximosMantenimientos)
+            IDescriptorContratoProximosMantenimientos proximosMantenimientos, IDescriptorReglasValidacion reglasValidacion)
         {
+            this.reglasValidacion = reglasValidacion;
             this.edmModel = edmModel;
             this.acciones = acciones;
             this.informacionVersion = informacionVersion;
@@ -139,6 +142,7 @@ namespace SiMaVeh.Api.Contrato
             };
 
             DescribirNavegacionesOpcionales(convertido.Components.Schemas.Values);
+            reglasValidacion.Describir(convertido.Components.Schemas);
 
             var pathsConvertidos = convertido.Paths.ToDictionary(p => Normalizar(p.Key), p => p.Value);
 
@@ -198,7 +202,9 @@ namespace SiMaVeh.Api.Contrato
             "- Las colecciones admiten las opciones de consulta de OData indicadas en cada operacion ($filter, $select, $orderby, $top, $skip, $count y, donde corresponde, $expand).\n" +
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
-            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.\n" +
+            "- Los errores de validacion se devuelven con 400 y una lista de mensajes. Los esquemas publican las reglas de los validadores: " +
+            "obligatoriedad (no nullable, minLength), minimos, maximos y largos, y las reglas entre campos en `x-simaveh-comparaciones` " +
+            "(en la propiedad) y `x-simaveh-al-menos-uno` (en la entidad).\n" +
             "- Autenticacion: `POST /auth/login` devuelve un token JWT que se envia en cada pedido como `Authorization: Bearer <token>`. " +
             "Sin token valido se responde 401. La lectura esta permitida a cualquier cuenta; las operaciones de escritura indican en `x-simaveh-roles` " +
             "los roles que pueden ejecutarlas (si no, 403).";

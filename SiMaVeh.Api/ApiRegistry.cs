@@ -14,6 +14,7 @@ namespace SiMaVeh.Api
             For<IDescriptorSeguridadContrato>().Use<DescriptorSeguridadContrato>().Singleton();
             For<IDescriptorContratoAutenticacion>().Use<DescriptorContratoAutenticacion>().Singleton();
             For<IDescriptorContratoProximosMantenimientos>().Use<DescriptorContratoProximosMantenimientos>().Singleton();
+            For<IDescriptorReglasValidacion>().Use<DescriptorReglasValidacion>().Singleton();
 
             Scan(s =>
             {

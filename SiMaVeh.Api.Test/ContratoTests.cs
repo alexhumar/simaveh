@@ -295,6 +295,117 @@ namespace SiMaVeh.Api.Test
 
         #endregion
 
+        #region Reglas de validacion
+
+        //Se leen del JSON publicado: es lo que interpretan los clientes (simaveh-ui).
+        private JsonElement Esquema(string tipo)
+        {
+            using var json = JsonDocument.Parse(fixture.Json);
+            var esquema = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty($"SiMaVeh.Domain.Models.{tipo}").Clone();
+
+            //En un tipo derivado, las propiedades propias estan en la parte del allOf que no es el $ref al tipo base.
+            return esquema.TryGetProperty("allOf", out var partes) ? partes.EnumerateArray().Single(p => p.TryGetProperty("properties", out _)) : esquema;
+        }
+
+        private JsonElement Propiedad(string tipo, string propiedad) => Esquema(tipo).GetProperty("properties").GetProperty(propiedad);
+
+        private static string Compacto(JsonElement elemento) => JsonSerializer.Serialize(elemento);
+
+        [Theory]
+        [InlineData("Marca", "Nombre")]
+        [InlineData("Automovil", "Patente")]
+        [InlineData("Persona", "NumeroDocumento")]
+        [InlineData("TargetMantenimiento", "Descripcion")]
+        public void Contrato_TextosObligatorios_NoSonNullableYPidenUnCaracter(string tipo, string propiedad)
+        {
+            var esquema = Propiedad(tipo, propiedad);
+
+            Assert.False(esquema.TryGetProperty("nullable", out _));
+            Assert.Equal(1, esquema.GetProperty("minLength").GetInt32());
+        }
+
+        [Fact]
+        public void Contrato_TextosOpcionales_SiguenSiendoNullable()
+        {
+            var color = Propiedad("Automovil", "CodigoColorPintura");
+
+            Assert.True(color.GetProperty("nullable").GetBoolean());
+            Assert.False(color.TryGetProperty("minLength", out _));
+        }
+
+        [Fact]
+        public void Contrato_ReglasDelTipoBase_EstanEnElEsquemaBase()
+        {
+            //ValidadorAceite incluye ValidadorTargetMantenimiento: Nombre se declara (y se valida) en TargetMantenimiento.
+            Assert.Equal(1, Propiedad("TargetMantenimiento", "Nombre").GetProperty("minLength").GetInt32());
+            Assert.False(Esquema("Aceite").GetProperty("properties").TryGetProperty("Nombre", out _));
+        }
+
+        [Fact]
+        public void Contrato_MayorQue_EsUnMinimoExclusivo()
+        {
+            Assert.Equal("""{"minimum":0,"exclusiveMinimum":true,"type":"number","format":"decimal"}""", Compacto(Propiedad("ServicioReparador", "KilometrajeVehiculo")));
+            //En los enteros reemplaza el minimo del rango del tipo y conserva el maximo.
+            var anio = Propiedad("Vehiculo", "AnioFabricacion");
+            Assert.Equal(1890, anio.GetProperty("minimum").GetInt32());
+            Assert.True(anio.GetProperty("exclusiveMinimum").GetBoolean());
+            Assert.Equal(int.MaxValue, anio.GetProperty("maximum").GetInt32());
+        }
+
+        [Fact]
+        public void Contrato_MayorOIgual_EsUnMinimo()
+        {
+            Assert.Equal("""{"minimum":0,"type":"number","format":"decimal"}""", Compacto(Propiedad("Vehiculo", "Kilometraje")));
+        }
+
+        [Fact]
+        public void Contrato_PlazosOpcionales_TienenMinimoYSiguenSiendoNullable()
+        {
+            var dias = Propiedad("PeriodicidadMantenimiento", "Dias");
+
+            Assert.True(dias.GetProperty("nullable").GetBoolean());
+            Assert.Equal(0, dias.GetProperty("minimum").GetInt32());
+            Assert.True(dias.GetProperty("exclusiveMinimum").GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_LargoMaximo()
+        {
+            var descripcion = Propiedad("TipoDocumento", "Descripcion");
+
+            Assert.Equal(100, descripcion.GetProperty("maxLength").GetInt32());
+            Assert.True(descripcion.GetProperty("nullable").GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_ComparacionEntrePropiedades_EsUnaExtensionDeLaPropiedad()
+        {
+            Assert.Equal("""[{"operador":"mayorOIgual","propiedad":"FechaInicio"}]""",
+                Compacto(Propiedad("ServicioReparador", "FechaFin").GetProperty(ExtensionesContrato.Comparaciones)));
+            Assert.Equal("""[{"operador":"menorOIgual","propiedad":"FechaFin"}]""",
+                Compacto(Propiedad("ServicioReparador", "FechaInicio").GetProperty(ExtensionesContrato.Comparaciones)));
+        }
+
+        [Fact]
+        public void Contrato_AlMenosUno_EsUnaExtensionDelEsquema()
+        {
+            var regla = Assert.Single(Esquema("PeriodicidadMantenimiento").GetProperty(ExtensionesContrato.AlMenosUno).EnumerateArray());
+
+            Assert.Equal(["Kilometros", "Dias", "Meses", "Anios"], regla.GetProperty("propiedades").EnumerateArray().Select(p => p.GetString()));
+            Assert.Equal(Domain.Validators.ValidadorPeriodicidadMantenimiento.PropiedadPlazos, regla.GetProperty("nombre").GetString());
+            Assert.Equal(Domain.Validators.ValidadorPeriodicidadMantenimiento.MensajeSinPlazos, regla.GetProperty("mensaje").GetString());
+        }
+
+        [Fact]
+        public void Contrato_ReglasSinValidador_NoCambianElEsquema()
+        {
+            //EsDefault no tiene reglas; MontoManoObra tampoco (sin minimo).
+            Assert.Equal("""{"type":"boolean"}""", Compacto(Propiedad("PeriodicidadMantenimiento", "EsDefault")));
+            Assert.Equal("""{"type":"number","format":"decimal"}""", Compacto(Propiedad("ServicioReparador", "MontoManoObra")));
+        }
+
+        #endregion
+
         #region Consistencia con el router
 
         private sealed record Ruta(string Plantilla, string Metodo, ControllerActionDescriptor Accion);

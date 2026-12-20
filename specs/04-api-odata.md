@@ -125,4 +125,26 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   - La forma duplicada con la clave como segmento (`/Provincias/{key}`).
   - Los `DeleteRef` sin implementar.
   - Los `$ref` sobre navegaciones que no los admiten.
-- Limitación: el contrato marca como opcionales (nullable) todos los textos, aunque el validador los exija. La obligatoriedad real es la de [02 - Dominio](02-dominio/README.md).
+- **Reglas de validación**: los esquemas de las entidades publican las reglas de sus validadores ([02 - Dominio](02-dominio/README.md)), para que un cliente valide lo mismo que la API antes de enviar. Salen de los validadores al generar el contrato, así que no hay una copia que mantener.
+
+  | Regla del validador | En el esquema |
+  | --- | --- |
+  | Obligatoria (`NotNull`) | La propiedad deja de ser `nullable` |
+  | Texto no vacío (`NotEqual("")`) | `minLength: 1` |
+  | Mayor que / mayor o igual que un valor | `minimum`, con `exclusiveMinimum: true` si es estricta (ídem `maximum`) |
+  | Largo máximo | `maxLength` |
+  | Comparación con otra propiedad | Extensión **`x-simaveh-comparaciones`** en la propiedad |
+  | Al menos una de varias propiedades | Extensión **`x-simaveh-al-menos-uno`** en el esquema de la entidad |
+
+  ```json
+  "FechaFin": { "type": "string", "format": "date-time",
+    "x-simaveh-comparaciones": [{ "operador": "mayorOIgual", "propiedad": "FechaInicio" }] }
+
+  "x-simaveh-al-menos-uno": [{ "propiedades": ["Kilometros", "Dias", "Meses", "Anios"], "nombre": "Plazos",
+    "mensaje": "La periodicidad tiene que indicar kilometros o un plazo de tiempo (dias, meses o anios)." }]
+  ```
+
+  - Operadores: `igual`, `distinto`, `menor`, `menorOIgual`, `mayor`, `mayorOIgual`. `nombre` es el que usa la API en el error; `mensaje`, su texto.
+  - Cada esquema publica las reglas de las propiedades que declara. Las heredadas están en el esquema del tipo base (`allOf`), con las reglas del validador de ese tipo.
+  - No se publican las reglas que no tienen forma en el esquema: las condicionales (`When`), los predicados (`Must`), los valores de las enumeraciones y las relaciones obligatorias (hoy desactivadas). Si se agrega una regla de esos tipos, el cliente no la conoce hasta que la API la rechaza.
+  - Un texto con solo espacios cumple `minLength: 1`, igual que en la API (ver [pendientes](pendientes.md)).

@@ -3,6 +3,7 @@ using SiMaVeh.Domain.Enums;
 using SiMaVeh.Domain.Models;
 using SiMaVeh.Domain.Test.Helpers;
 using SiMaVeh.Domain.Validators;
+using SiMaVeh.Domain.Validators.Reglas;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -248,6 +249,22 @@ namespace SiMaVeh.Domain.Test.Validators
             aceite.ViscosidadSAEAltaTemperatura = 0;
 
             Assert.True(new ValidadorAceite().Validate(aceite).IsValid);
+        }
+
+        [Fact]
+        public void AlMenosUno_DeclaraSusPropiedadesEnOrden()
+        {
+            //El contrato OpenAPI publica la regla a partir de estas propiedades.
+            var regla = new ValidadorAlMenosUno<PeriodicidadMantenimiento>(x => x.Kilometros, x => x.Dias, x => x.Meses, x => x.Anios);
+
+            Assert.Equal(["Kilometros", "Dias", "Meses", "Anios"], regla.Propiedades);
+        }
+
+        [Fact]
+        public void AlMenosUno_SoloAceptaPropiedadesDeLaEntidad()
+        {
+            Assert.Throws<ArgumentException>(() => new ValidadorAlMenosUno<PeriodicidadMantenimiento>(x => x.Kilometros, x => x.ModeloVehiculo.Id));
+            Assert.Throws<ArgumentException>(() => new ValidadorAlMenosUno<PeriodicidadMantenimiento>(x => x.Kilometros));
         }
     }
 }
