@@ -200,6 +200,8 @@ namespace SiMaVeh.Api.Contrato
             "API REST OData de SiMaVeh para la administracion y el registro de mantenimientos vehiculares.\n\n" +
             "- El contrato OData completo (CSDL) esta en `GET /" + "simaveh/$metadata`.\n" +
             "- Las colecciones admiten las opciones de consulta de OData indicadas en cada operacion ($filter, $select, $orderby, $top, $skip, $count y, donde corresponde, $expand).\n" +
+            "- Las colecciones paginan desde el servidor: cada operacion indica en `x-simaveh-tamanio-pagina` el maximo de elementos por respuesta. " +
+            "Un `$top` mayor devuelve esa cantidad y un `@odata.nextLink` con el resto.\n" +
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
             "- Los errores de validacion se devuelven con 400 y una lista de mensajes. Los esquemas publican las reglas de los validadores: " +
@@ -483,6 +485,13 @@ namespace SiMaVeh.Api.Contrato
                 QuitarParametros(operacion, n => OpcionesDeConsulta.Contains(n) || n.StartsWith('$'));
             }
 
+            //Paginacion del servidor: a lo sumo PageSize elementos por respuesta, aunque se pida un $top mayor (el resto, con @odata.nextLink).
+            if (TamanioPagina(registrada.Accion) is int tamanio)
+            {
+                operacion.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                operacion.Extensions[ExtensionesContrato.TamanioPagina] = new JsonNodeExtension(JsonValue.Create(tamanio));
+            }
+
             var entidadResultado = ruta.Navegacion?.ToEntityType() ?? ruta.Entidad;
             if (entidadResultado != null && !PermiteExpand(entidadResultado))
             {
@@ -575,6 +584,15 @@ namespace SiMaVeh.Api.Contrato
 
         private static bool TieneEnableQuery(ControllerActionDescriptor accion) =>
             accion.MethodInfo.GetCustomAttributes(typeof(EnableQueryAttribute), inherit: true).Length > 0;
+
+        /// <summary>
+        /// Maximo de elementos por respuesta que aplica la accion ([EnableQuery(PageSize = ...)]), o null si no pagina.
+        /// </summary>
+        private static int? TamanioPagina(ControllerActionDescriptor accion) =>
+            accion.MethodInfo.GetCustomAttributes(typeof(EnableQueryAttribute), inherit: true)
+                .OfType<EnableQueryAttribute>()
+                .Select(a => a.PageSize)
+                .FirstOrDefault(p => p > 0) is int tamanio and > 0 ? tamanio : null;
 
         private bool PermiteExpand(IEdmEntityType entidad) =>
             edmModel.GetAnnotationValue<ModelBoundQuerySettings>(entidad)?.DefaultExpandType == SelectExpandType.Allowed;

@@ -67,7 +67,7 @@ Todas las colecciones admiten:
 | `$expand` | `$expand=Marca,Categorias` | Un solo nivel de profundidad. No disponible en las entidades sin navegaciones (catálogos de tipos, Monedas, Fluidos, Aceites, EquipamientosAirbags, UbicacionesPieza). |
 
 - `$search` no está habilitado.
-- **Paginación del servidor**: las colecciones devuelven como máximo **25 elementos por respuesta**. Si hay más, la respuesta incluye `@odata.nextLink`. Pedir `$top` mayor a 25 devuelve igual 25 por página (ver [pendientes](pendientes.md)).
+- **Paginación del servidor**: las colecciones devuelven como máximo **25 elementos por respuesta**. Si hay más, la respuesta incluye `@odata.nextLink`. Un `$top` mayor a 25 devuelve igual 25, con el `@odata.nextLink` hacia el resto: el cliente tiene que seguirlo o pedir de a 25 como máximo. El límite se publica en el contrato, en cada operación que pagina (`x-simaveh-tamanio-pagina`, ver [Contrato OpenAPI](#contrato-openapi)). Se mantiene por decisión ([decisiones](decisiones.md)).
 - `$expand` usa el nombre de la **propiedad de navegación** (`Categorias`), no el del entity set (`CategoriasMarca`).
 - Las entidades de un tipo abstracto expandidas traen `@odata.type` con su tipo concreto (ej. `#SiMaVeh.Domain.Models.Reparador`).
 
@@ -119,6 +119,12 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   ```
 
   El front deriva de ahí qué botones y pantallas muestra a cada rol. Así, los permisos se definen **en un solo lugar**: la API.
+- Las operaciones de colección que paginan desde el servidor declaran el máximo de elementos por respuesta en la extensión **`x-simaveh-tamanio-pagina`**. Sale del mismo `[EnableQuery(PageSize = ...)]` que lo aplica:
+
+  ```json
+  "get": { "x-simaveh-tamanio-pagina": 25, ... }
+  ```
+
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
 - Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:

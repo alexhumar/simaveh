@@ -4,6 +4,13 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-20 — El tamaño de página se publica en el contrato (API 0.15.0)
+
+Figuraba como pendiente: las colecciones devuelven a lo sumo 25 elementos por respuesta y un `$top` mayor recibe 25 más un `@odata.nextLink`. La suite `simaveh-e2e` lo confirmó (defecto D-004: el listado del front con 50 filas salteaba registros), y el front pasó a ofrecer 10 y 25 filas (UI 0.8.0, decisión del usuario entre subir el límite o limitar el listado).
+
+- **Se mantiene el límite de 25.** Acota el tamaño de las respuestas y la carga de la base, y el front ya se adaptó.
+- **El límite se publica en el contrato** (decisión del usuario), en la extensión `x-simaveh-tamanio-pagina` de cada operación que pagina. Sale del mismo atributo `[EnableQuery(PageSize = ...)]` que lo aplica. Así, el front toma de ahí las filas por página y el tamaño de sus pedidos en tanda, en lugar de tener el 25 escrito a mano. Si el límite cambia, el front se ajusta al regenerar su cliente.
+
 ## 2026-12-20 — Reglas de validación en el contrato (API 0.14.0)
 
 El front solo conocía las reglas que el contrato expresaba (tipos y rangos de enteros). Las demás (textos obligatorios, mínimos, largos, la fecha de fin de un servicio, los plazos de la periodicidad) las rechazaba la API recién al guardar. Además, el contrato marcaba como opcionales todos los textos (pendiente "Contrato: textos marcados como opcionales").

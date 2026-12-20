@@ -285,6 +285,41 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_ColeccionesPublicanElTamanioDePagina()
+        {
+            static int? Tamanio(OpenApiOperation operacion) =>
+                operacion.Extensions?.TryGetValue(ExtensionesContrato.TamanioPagina, out var e) == true
+                    ? ((JsonNodeExtension)e).Node.GetValue<int>()
+                    : null;
+
+            Assert.Equal(ODataQueryConstants.PageSize, Tamanio(Operacion($"{Prefijo}/Provincias", HttpMethod.Get)));
+            Assert.Equal(ODataQueryConstants.PageSize, Tamanio(Operacion($"{Prefijo}/ModelosVehiculo({{Id}})/RepuestosRecomendados", HttpMethod.Get)));
+            //Una entidad, un getter simple o una escritura no paginan.
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Get)));
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get)));
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias", HttpMethod.Post)));
+        }
+
+        [Fact]
+        public async Task TopMayorQueElTamanioDePagina_DevuelveEseTamanioYUnNextLink()
+        {
+            //Lo que publica x-simaveh-tamanio-pagina es lo que aplica la API.
+            await fixture.Host.EnDominioAsync(async ctx =>
+            {
+                ctx.AddRange(Enumerable.Range(0, ODataQueryConstants.PageSize + 5).Select(i => new Domain.Models.Marca { Nombre = $"Pagina {i}" }));
+                await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+                return true;
+            });
+            using var admin = await fixture.Host.ClienteConAsync(Roles.Administrador);
+
+            var json = JsonDocument.Parse(await admin.GetStringAsync($"{Prefijo}/Marcas?$top=50&$count=true", TestContext.Current.CancellationToken)).RootElement;
+
+            Assert.Equal(ODataQueryConstants.PageSize, json.GetProperty("value").GetArrayLength());
+            Assert.True(json.GetProperty("@odata.count").GetInt64() > ODataQueryConstants.PageSize);
+            Assert.Contains("$skip=" + ODataQueryConstants.PageSize, json.GetProperty("@odata.nextLink").GetString());
+        }
+
+        [Fact]
         public void Contrato_OperationIdsUnicos()
         {
             var ids = Documento.Paths.Values.SelectMany(p => p.Operations.Values).Select(o => o.OperationId).ToList();

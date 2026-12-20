@@ -20,5 +20,11 @@ namespace SiMaVeh.Api.Constants
         /// ({ propiedades, nombre, mensaje }; nombre es el que usa la API en sus errores).
         /// </summary>
         public const string AlMenosUno = "x-simaveh-al-menos-uno";
+
+        /// <summary>
+        /// En una operacion de coleccion: maximo de elementos por respuesta (paginacion del servidor). Un $top mayor
+        /// devuelve esa cantidad y un @odata.nextLink.
+        /// </summary>
+        public const string TamanioPagina = "x-simaveh-tamanio-pagina";
     }
 }
