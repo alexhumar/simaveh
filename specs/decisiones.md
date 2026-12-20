@@ -4,6 +4,16 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-20 — Las relaciones simples no se vacían
+
+Figuraba como pendiente: no hay `DELETE /Set(k)/Navegacion/$ref` para las relaciones simples, así que una relación asignada (ej. la marca de un grupo de modelo) solo se puede reemplazar, y en las unidireccionales `Cambiar(null)` no tiene efecto. Al analizarlo, vaciarlas no tiene sentido en este dominio.
+
+- **Solo se reemplazan, por diseño** (decisión del usuario). No es una operación que falte.
+- **Las bidireccionales son de pertenencia** (Provincia → País, Partido → Provincia, Localidad → Partido, Automóvil → Usuario, Servicio → Vehículo, Mantenimiento → Servicio, Teléfono → Persona). Vaciarlas deja un registro huérfano y, en las de propiedad, el Usuario deja de verlo. Por lo mismo, las colecciones 1:N tampoco tienen `DELETE $ref`: solo se pueden quitar elementos de las N:M, y eso no deja huérfanos.
+- **Las unidireccionales son clasificaciones** (Grupo → Marca, Dirección → Localidad, Tipo de cambio → monedas, Pieza → ubicación, ...) que conceptualmente son obligatorias. Que la base acepte `null` viene del alta en dos pasos (POST y después `$ref`, ver [02 - Dominio](02-dominio/README.md)), no de una regla del dominio.
+- Por eso `Cambiar(null)` conserva la referencia a propósito en las unidireccionales. En las bidireccionales, `Cambiar(null)` solo lo usa `Quitar` del padre, para mantener los dos lados consistentes.
+- Hoy ninguna relación está definida como opcional. Si alguna lo pasa a ser (ej. el reparador de un mantenimiento), se agrega su `DELETE $ref` en ese momento.
+
 ## 2026-12-19 — Catálogos iniciales (API 0.13.0)
 
 Los modelos, repuestos, periodicidades y talleres solo los puede crear el Administrador, y la base no traía ninguno: un usuario nuevo no podía elegir el modelo de su auto ni recibir avisos. El usuario pidió cargar la mayor cantidad posible de valores para que el sistema arranque listo para usar.

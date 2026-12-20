@@ -25,7 +25,7 @@ Indica qué operaciones `$ref` expone la API para esa relación:
 
 | Valor | Significado |
 | --- | --- |
-| **Asignar** | `PUT /Set(k)/Navegacion/$ref`. Reemplaza la relación simple. No hay operación para vaciarla. |
+| **Asignar** | `PUT /Set(k)/Navegacion/$ref`. Reemplaza la relación simple. No se vacía, por diseño ([decisiones](../decisiones.md)). |
 | **Agregar** | `POST /Set(k)/Navegacion/$ref`. Agrega un elemento a la colección. |
 | **Quitar** | `DELETE /Set(k)/Navegacion(kRel)/$ref`. Quita un elemento de la colección. |
 | **Solo lectura** | Se consulta (`GET /Set(k)/Navegacion` o `$expand`) pero no se modifica desde este lado. |
