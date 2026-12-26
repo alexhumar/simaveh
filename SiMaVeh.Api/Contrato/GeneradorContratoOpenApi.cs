@@ -40,6 +40,8 @@ namespace SiMaVeh.Api.Contrato
     public class GeneradorContratoOpenApi : IGeneradorContratoOpenApi
     {
         private const string EsquemaErroresValidacion = "ErroresValidacion";
+        private const string RespuestaError = "error";
+        private const string PrefijoErroresOData = "Default.ODataErrors.";
         private const string ParametroNavegacion = "navigationProperty";
         private const string ClaveRelacionada = "IdRelacionado";
         private const string TagMetadata = "Metadata";
@@ -56,6 +58,7 @@ namespace SiMaVeh.Api.Contrato
         private readonly IDescriptorSeguridadContrato seguridad;
         private readonly IDescriptorContratoAutenticacion autenticacion;
         private readonly IDescriptorContratoProximosMantenimientos proximosMantenimientos;
+        private readonly IDescriptorReglasValidacion reglasValidacion;
         private readonly Lazy<OpenApiDocument> documento;
         private readonly Lazy<string> json;
         private readonly Lazy<string> yaml;
@@ -70,10 +73,12 @@ namespace SiMaVeh.Api.Contrato
         /// <param name="seguridad">Esquema bearer, 401 y 403 en las operaciones.</param>
         /// <param name="autenticacion">Operaciones de /auth, que no salen del modelo EDM.</param>
         /// <param name="proximosMantenimientos">Operacion de /mantenimientos-proximos, que no sale del modelo EDM.</param>
+        /// <param name="reglasValidacion">Reglas de los validadores del dominio en los esquemas.</param>
         public GeneradorContratoOpenApi(IEdmModel edmModel, IActionDescriptorCollectionProvider acciones, IInformacionVersion informacionVersion,
             IPoliticaAccesoEntidades politicaAcceso, IDescriptorSeguridadContrato seguridad, IDescriptorContratoAutenticacion autenticacion,
-            IDescriptorContratoProximosMantenimientos proximosMantenimientos)
+            IDescriptorContratoProximosMantenimientos proximosMantenimientos, IDescriptorReglasValidacion reglasValidacion)
         {
+            this.reglasValidacion = reglasValidacion;
             this.edmModel = edmModel;
             this.acciones = acciones;
             this.informacionVersion = informacionVersion;
@@ -135,10 +140,20 @@ namespace SiMaVeh.Api.Contrato
             {
                 Type = JsonSchemaType.Array,
                 Items = new OpenApiSchema { Type = JsonSchemaType.String },
-                Description = "Mensajes de error de validacion de la entidad."
+                Description = "Mensajes de error del pedido: el formato de todos los errores con cuerpo de la API (400, 409 y 500)."
             };
 
+            //La respuesta por defecto de la conversion es el error de OData ({ "error": { ... } }), que la API no usa: sus
+            //errores son la lista de mensajes (409 si el registro esta en uso, 500 inesperado).
+            convertido.Components.Responses[RespuestaError] = Json("Error: lista de mensajes (409 si el registro esta relacionado con otros datos, 500 si es inesperado).",
+                RefEsquema(EsquemaErroresValidacion));
+            foreach (var esquemaOData in convertido.Components.Schemas.Keys.Where(k => k.StartsWith(PrefijoErroresOData, StringComparison.Ordinal)).ToList())
+            {
+                convertido.Components.Schemas.Remove(esquemaOData);
+            }
+
             DescribirNavegacionesOpcionales(convertido.Components.Schemas.Values);
+            reglasValidacion.Describir(convertido.Components.Schemas);
 
             var pathsConvertidos = convertido.Paths.ToDictionary(p => Normalizar(p.Key), p => p.Value);
 
@@ -196,9 +211,15 @@ namespace SiMaVeh.Api.Contrato
             "API REST OData de SiMaVeh para la administracion y el registro de mantenimientos vehiculares.\n\n" +
             "- El contrato OData completo (CSDL) esta en `GET /" + "simaveh/$metadata`.\n" +
             "- Las colecciones admiten las opciones de consulta de OData indicadas en cada operacion ($filter, $select, $orderby, $top, $skip, $count y, donde corresponde, $expand).\n" +
+            "- Las colecciones paginan desde el servidor: cada operacion indica en `x-simaveh-tamanio-pagina` el maximo de elementos por respuesta. " +
+            "Un `$top` mayor devuelve esa cantidad y un `@odata.nextLink` con el resto.\n" +
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
-            "- Los errores de validacion se devuelven con 400 y una lista de mensajes.\n" +
+            "- Los errores con cuerpo responden una lista JSON de mensajes (`[\"mensaje\", ...]`, esquema `ErroresValidacion`): " +
+            "400 por validacion, cuerpo mal formado, enlace de `$ref` invalido u opcion de consulta invalida; 409 si el registro esta relacionado con otros datos; 500 si es inesperado. " +
+            "Los esquemas publican las reglas de los validadores: " +
+            "obligatoriedad (no nullable, minLength), minimos, maximos y largos, y las reglas entre campos en `x-simaveh-comparaciones` " +
+            "(en la propiedad) y `x-simaveh-al-menos-uno` (en la entidad).\n" +
             "- Autenticacion: `POST /auth/login` devuelve un token JWT que se envia en cada pedido como `Authorization: Bearer <token>`. " +
             "Sin token valido se responde 401. La lectura esta permitida a cualquier cuenta; las operaciones de escritura indican en `x-simaveh-roles` " +
             "los roles que pueden ejecutarlas (si no, 403).";
@@ -449,7 +470,6 @@ namespace SiMaVeh.Api.Contrato
                         ? $"Agrega una entidad existente a una coleccion de {nombre}."
                         : $"Cambia la entidad relacionada de una navegacion simple de {nombre}.";
                     operacion.RequestBody = Cuerpo("Referencia a la entidad relacionada.", RefEsquema(metodo == HttpMethod.Post ? "ReferenceCreate" : "ReferenceUpdate"));
-                    operacion.Responses["400"] = new OpenApiResponse { Description = "Falta la referencia o el verbo no corresponde a la navegacion." };
                 }
 
                 operacion.Responses["204"] = new OpenApiResponse { Description = "Referencia actualizada." };
@@ -477,6 +497,13 @@ namespace SiMaVeh.Api.Contrato
                 QuitarParametros(operacion, n => OpcionesDeConsulta.Contains(n) || n.StartsWith('$'));
             }
 
+            //Paginacion del servidor: a lo sumo PageSize elementos por respuesta, aunque se pida un $top mayor (el resto, con @odata.nextLink).
+            if (TamanioPagina(registrada.Accion) is int tamanio)
+            {
+                operacion.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+                operacion.Extensions[ExtensionesContrato.TamanioPagina] = new JsonNodeExtension(JsonValue.Create(tamanio));
+            }
+
             var entidadResultado = ruta.Navegacion?.ToEntityType() ?? ruta.Entidad;
             if (entidadResultado != null && !PermiteExpand(entidadResultado))
             {
@@ -491,9 +518,23 @@ namespace SiMaVeh.Api.Contrato
 
             var modificaEntidad = (registrada.Metodo == HttpMethod.Post || registrada.Metodo == HttpMethod.Put || registrada.Metodo == HttpMethod.Patch)
                 && ruta.Tipo == TipoRuta.Recurso && ruta.Sufijo == null && !ruta.NavegacionParametrica;
+            var asignaReferencia = (registrada.Metodo == HttpMethod.Post || registrada.Metodo == HttpMethod.Put) && ruta.Sufijo == "$ref";
+            var errores = new List<string>();
             if (modificaEntidad)
             {
-                operacion.Responses["400"] = Json("Errores de validacion.", RefEsquema(EsquemaErroresValidacion));
+                errores.Add("Errores de validacion de la entidad o cuerpo mal formado.");
+            }
+            if (asignaReferencia)
+            {
+                errores.Add("Enlace invalido: falta, esta mal formado o no es una entidad del tipo de la navegacion.");
+            }
+            if (TieneEnableQuery(registrada.Accion))
+            {
+                errores.Add("Opcion de consulta invalida ($filter, $orderby, $top, ...).");
+            }
+            if (errores.Count > 0)
+            {
+                operacion.Responses["400"] = Json(string.Join(" ", errores), RefEsquema(EsquemaErroresValidacion));
             }
 
             if (ruta.ConClave && !operacion.Responses.ContainsKey("404"))
@@ -569,6 +610,15 @@ namespace SiMaVeh.Api.Contrato
 
         private static bool TieneEnableQuery(ControllerActionDescriptor accion) =>
             accion.MethodInfo.GetCustomAttributes(typeof(EnableQueryAttribute), inherit: true).Length > 0;
+
+        /// <summary>
+        /// Maximo de elementos por respuesta que aplica la accion ([EnableQuery(PageSize = ...)]), o null si no pagina.
+        /// </summary>
+        private static int? TamanioPagina(ControllerActionDescriptor accion) =>
+            accion.MethodInfo.GetCustomAttributes(typeof(EnableQueryAttribute), inherit: true)
+                .OfType<EnableQueryAttribute>()
+                .Select(a => a.PageSize)
+                .FirstOrDefault(p => p > 0) is int tamanio and > 0 ? tamanio : null;
 
         private bool PermiteExpand(IEdmEntityType entidad) =>
             edmModel.GetAnnotationValue<ModelBoundQuerySettings>(entidad)?.DefaultExpandType == SelectExpandType.Allowed;

@@ -65,11 +65,16 @@ namespace SiMaVeh.Api.Controllers
         /// </summary>
         protected readonly IValidadorEntidades validadorEntidades = parameters.ValidadorEntidades;
 
+        /// <summary>
+        /// Respuesta de una operacion de $ref. Un 400 de los ayudantes de relaciones siempre es un enlace invalido
+        /// (ausente, mal formado o de otro tipo de entidad), y se responde con ese mensaje.
+        /// </summary>
+        /// <param name="httpStatusCode"></param>
         protected IActionResult ResultFromHttpStatusCode(HttpStatusCode httpStatusCode)
         {
             return httpStatusCode switch
             {
-                HttpStatusCode.BadRequest => BadRequest(),
+                HttpStatusCode.BadRequest => BadRequest(new[] { MensajesApi.EnlaceInvalido }),
                 HttpStatusCode.NoContent => NoContent(),
                 HttpStatusCode.NotFound => NotFound(),
                 HttpStatusCode.NotImplemented => StatusCode((int)HttpStatusCode.NotImplemented),
@@ -189,7 +194,7 @@ namespace SiMaVeh.Api.Controllers
 
             if (!key.Equals(entity.Id))
             {
-                return BadRequest();
+                return BadRequest(new[] { MensajesApi.ClaveNoCoincide });
             }
 
             if (!await repository.UpdateAsync(entity))

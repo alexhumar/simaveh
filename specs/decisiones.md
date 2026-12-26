@@ -4,6 +4,40 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-20 — Un solo formato de error: la lista de mensajes (API 0.16.0)
+
+Figuraba como pendiente ("Formato del 400"): el contrato declaraba el 400 como `string[]`, pero en las rutas OData el formateador de OData lo envolvía en `{ "@odata.context": ..., "value": [...] }`. Fuera de OData (`/auth`), el 409 y el 500 ya eran la lista simple, así que el front aceptaba las dos formas. Al relevarlo aparecieron dos casos más: el 400 de un enlace de `$ref` inválido llegaba sin cuerpo, y el de una opción de consulta inválida (`$filter`, `$top`) llegaba como error de OData con el tipo de excepción y el **stack trace**, también en producción.
+
+- **Lista simple en todo** (decisión del usuario): todo error con cuerpo es `["mensaje", ...]`. Lo aplica un filtro global de MVC (`FiltroFormatoErrores`), que convierte cualquier 400 y, para que no tenga que acordarse cada acción, también corre cuando otro filtro corta el pedido. El middleware de excepciones escribe el 409 y el 500 con el mismo `ResultadoErrores`. Se descartó adaptar el contrato al envoltorio de OData: dejaba dos formatos según la ruta.
+- **El `$ref` inválido explica el motivo y la consulta inválida responde solo el mensaje de OData** (decisión del usuario). El detalle interno queda fuera de la respuesta. El mensaje de OData sigue en inglés: traducirlo exigiría reconocer cada error del parser.
+- **Todo declarado en el contrato** (misma decisión): el 400 también en los `$ref` y en las operaciones con opciones de consulta, y la respuesta `default` con la lista, en lugar del error de OData.
+
+## 2026-12-20 — El tamaño de página se publica en el contrato (API 0.15.0)
+
+Figuraba como pendiente: las colecciones devuelven a lo sumo 25 elementos por respuesta y un `$top` mayor recibe 25 más un `@odata.nextLink`. La suite `simaveh-e2e` lo confirmó (defecto D-004: el listado del front con 50 filas salteaba registros), y el front pasó a ofrecer 10 y 25 filas (UI 0.8.0, decisión del usuario entre subir el límite o limitar el listado).
+
+- **Se mantiene el límite de 25.** Acota el tamaño de las respuestas y la carga de la base, y el front ya se adaptó.
+- **El límite se publica en el contrato** (decisión del usuario), en la extensión `x-simaveh-tamanio-pagina` de cada operación que pagina. Sale del mismo atributo `[EnableQuery(PageSize = ...)]` que lo aplica. Así, el front toma de ahí las filas por página y el tamaño de sus pedidos en tanda, en lugar de tener el 25 escrito a mano. Si el límite cambia, el front se ajusta al regenerar su cliente.
+
+## 2026-12-20 — Reglas de validación en el contrato (API 0.14.0)
+
+El front solo conocía las reglas que el contrato expresaba (tipos y rangos de enteros). Las demás (textos obligatorios, mínimos, largos, la fecha de fin de un servicio, los plazos de la periodicidad) las rechazaba la API recién al guardar. Además, el contrato marcaba como opcionales todos los textos (pendiente "Contrato: textos marcados como opcionales").
+
+- **Las reglas salen de los validadores** (decisión del usuario), al generar el contrato (`DescriptorReglasValidacion`). Se descartó copiarlas a mano en el front: se desactualizarían.
+- **Las reglas entre campos también van al contrato** (decisión del usuario), como extensiones propias: `x-simaveh-comparaciones` (comparación con otra propiedad) y `x-simaveh-al-menos-uno` (al menos una de varias propiedades). JSON Schema no tiene una forma simple de expresarlas que los generadores de clientes entiendan.
+- **Para que una regla se pueda publicar, tiene que ser declarativa**. Por eso la de los plazos pasa de un `Must` (un predicado opaco) a la regla propia `AlMenosUno`, que declara sus propiedades, y los plazos dejan el `When(HasValue)`: las comparaciones de FluentValidation ya dan por válido un valor nulo. La validación de la API no cambia.
+- Las reglas condicionales, los predicados y las relaciones obligatorias no se publican. Ver [04 - API OData](04-api-odata.md#contrato-openapi).
+
+## 2026-12-20 — Las relaciones simples no se vacían
+
+Figuraba como pendiente: no hay `DELETE /Set(k)/Navegacion/$ref` para las relaciones simples, así que una relación asignada (ej. la marca de un grupo de modelo) solo se puede reemplazar, y en las unidireccionales `Cambiar(null)` no tiene efecto. Al analizarlo, vaciarlas no tiene sentido en este dominio.
+
+- **Solo se reemplazan, por diseño** (decisión del usuario). No es una operación que falte.
+- **Las bidireccionales son de pertenencia** (Provincia → País, Partido → Provincia, Localidad → Partido, Automóvil → Usuario, Servicio → Vehículo, Mantenimiento → Servicio, Teléfono → Persona). Vaciarlas deja un registro huérfano y, en las de propiedad, el Usuario deja de verlo. Por lo mismo, las colecciones 1:N tampoco tienen `DELETE $ref`: solo se pueden quitar elementos de las N:M, y eso no deja huérfanos.
+- **Las unidireccionales son clasificaciones** (Grupo → Marca, Dirección → Localidad, Tipo de cambio → monedas, Pieza → ubicación, ...) que conceptualmente son obligatorias. Que la base acepte `null` viene del alta en dos pasos (POST y después `$ref`, ver [02 - Dominio](02-dominio/README.md)), no de una regla del dominio.
+- Por eso `Cambiar(null)` conserva la referencia a propósito en las unidireccionales. En las bidireccionales, `Cambiar(null)` solo lo usa `Quitar` del padre, para mantener los dos lados consistentes.
+- Hoy ninguna relación está definida como opcional. Si alguna lo pasa a ser (ej. el reparador de un mantenimiento), se agrega su `DELETE $ref` en ese momento.
+
 ## 2026-12-19 — Catálogos iniciales (API 0.13.0)
 
 Los modelos, repuestos, periodicidades y talleres solo los puede crear el Administrador, y la base no traía ninguno: un usuario nuevo no podía elegir el modelo de su auto ni recibir avisos. El usuario pidió cargar la mayor cantidad posible de valores para que el sistema arranque listo para usar.
