@@ -247,6 +247,30 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_EnlacesYOpcionesDeConsultaInvalidosDeclaranEl400ConLaListaDeMensajes()
+        {
+            var listado = Operacion($"{Prefijo}/Provincias", HttpMethod.Get);
+            var porClave = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Get);
+            var cambiarRef = Operacion($"{Prefijo}/GruposModelo({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Put);
+            var agregarRef = Operacion($"{Prefijo}/Marcas({{Id}})/{{navigationProperty}}/$ref", HttpMethod.Post);
+            var borrar = Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Delete);
+
+            foreach (var operacion in new[] { listado, porClave, cambiarRef, agregarRef })
+            {
+                Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(operacion.Responses["400"].Content["application/json"].Schema));
+            }
+            Assert.DoesNotContain("400", borrar.Responses.Keys);
+        }
+
+        [Fact]
+        public void Contrato_LaRespuestaDeErrorPorDefectoEsLaListaDeMensajes()
+        {
+            //El error de OData ({ "error": { ... } }) no lo responde la API: 409 y 500 son la lista de mensajes.
+            Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(Documento.Components.Responses["error"].Content["application/json"].Schema));
+            Assert.DoesNotContain(Documento.Components.Schemas.Keys, k => k.Contains("ODataErrors"));
+        }
+
+        [Fact]
         public void Contrato_IncluyeMetadataYVersion()
         {
             Assert.Contains("application/xml", Operacion($"{Prefijo}/$metadata", HttpMethod.Get).Responses["200"].Content.Keys);
@@ -285,12 +309,158 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_ColeccionesPublicanElTamanioDePagina()
+        {
+            static int? Tamanio(OpenApiOperation operacion) =>
+                operacion.Extensions?.TryGetValue(ExtensionesContrato.TamanioPagina, out var e) == true
+                    ? ((JsonNodeExtension)e).Node.GetValue<int>()
+                    : null;
+
+            Assert.Equal(ODataQueryConstants.PageSize, Tamanio(Operacion($"{Prefijo}/Provincias", HttpMethod.Get)));
+            Assert.Equal(ODataQueryConstants.PageSize, Tamanio(Operacion($"{Prefijo}/ModelosVehiculo({{Id}})/RepuestosRecomendados", HttpMethod.Get)));
+            //Una entidad, un getter simple o una escritura no paginan.
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias({{Id}})", HttpMethod.Get)));
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get)));
+            Assert.Null(Tamanio(Operacion($"{Prefijo}/Provincias", HttpMethod.Post)));
+        }
+
+        [Fact]
+        public async Task TopMayorQueElTamanioDePagina_DevuelveEseTamanioYUnNextLink()
+        {
+            //Lo que publica x-simaveh-tamanio-pagina es lo que aplica la API.
+            await fixture.Host.EnDominioAsync(async ctx =>
+            {
+                ctx.AddRange(Enumerable.Range(0, ODataQueryConstants.PageSize + 5).Select(i => new Domain.Models.Marca { Nombre = $"Pagina {i}" }));
+                await ctx.SaveChangesAsync(TestContext.Current.CancellationToken);
+                return true;
+            });
+            using var admin = await fixture.Host.ClienteConAsync(Roles.Administrador);
+
+            var json = JsonDocument.Parse(await admin.GetStringAsync($"{Prefijo}/Marcas?$top=50&$count=true", TestContext.Current.CancellationToken)).RootElement;
+
+            Assert.Equal(ODataQueryConstants.PageSize, json.GetProperty("value").GetArrayLength());
+            Assert.True(json.GetProperty("@odata.count").GetInt64() > ODataQueryConstants.PageSize);
+            Assert.Contains("$skip=" + ODataQueryConstants.PageSize, json.GetProperty("@odata.nextLink").GetString());
+        }
+
+        [Fact]
         public void Contrato_OperationIdsUnicos()
         {
             var ids = Documento.Paths.Values.SelectMany(p => p.Operations.Values).Select(o => o.OperationId).ToList();
 
             Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
             Assert.Equal(ids.Count, ids.Distinct().Count());
+        }
+
+        #endregion
+
+        #region Reglas de validacion
+
+        //Se leen del JSON publicado: es lo que interpretan los clientes (simaveh-ui).
+        private JsonElement Esquema(string tipo)
+        {
+            using var json = JsonDocument.Parse(fixture.Json);
+            var esquema = json.RootElement.GetProperty("components").GetProperty("schemas").GetProperty($"SiMaVeh.Domain.Models.{tipo}").Clone();
+
+            //En un tipo derivado, las propiedades propias estan en la parte del allOf que no es el $ref al tipo base.
+            return esquema.TryGetProperty("allOf", out var partes) ? partes.EnumerateArray().Single(p => p.TryGetProperty("properties", out _)) : esquema;
+        }
+
+        private JsonElement Propiedad(string tipo, string propiedad) => Esquema(tipo).GetProperty("properties").GetProperty(propiedad);
+
+        private static string Compacto(JsonElement elemento) => JsonSerializer.Serialize(elemento);
+
+        [Theory]
+        [InlineData("Marca", "Nombre")]
+        [InlineData("Automovil", "Patente")]
+        [InlineData("Persona", "NumeroDocumento")]
+        [InlineData("TargetMantenimiento", "Descripcion")]
+        public void Contrato_TextosObligatorios_NoSonNullableYPidenUnCaracter(string tipo, string propiedad)
+        {
+            var esquema = Propiedad(tipo, propiedad);
+
+            Assert.False(esquema.TryGetProperty("nullable", out _));
+            Assert.Equal(1, esquema.GetProperty("minLength").GetInt32());
+        }
+
+        [Fact]
+        public void Contrato_TextosOpcionales_SiguenSiendoNullable()
+        {
+            var color = Propiedad("Automovil", "CodigoColorPintura");
+
+            Assert.True(color.GetProperty("nullable").GetBoolean());
+            Assert.False(color.TryGetProperty("minLength", out _));
+        }
+
+        [Fact]
+        public void Contrato_ReglasDelTipoBase_EstanEnElEsquemaBase()
+        {
+            //ValidadorAceite incluye ValidadorTargetMantenimiento: Nombre se declara (y se valida) en TargetMantenimiento.
+            Assert.Equal(1, Propiedad("TargetMantenimiento", "Nombre").GetProperty("minLength").GetInt32());
+            Assert.False(Esquema("Aceite").GetProperty("properties").TryGetProperty("Nombre", out _));
+        }
+
+        [Fact]
+        public void Contrato_MayorQue_EsUnMinimoExclusivo()
+        {
+            Assert.Equal("""{"minimum":0,"exclusiveMinimum":true,"type":"number","format":"decimal"}""", Compacto(Propiedad("ServicioReparador", "KilometrajeVehiculo")));
+            //En los enteros reemplaza el minimo del rango del tipo y conserva el maximo.
+            var anio = Propiedad("Vehiculo", "AnioFabricacion");
+            Assert.Equal(1890, anio.GetProperty("minimum").GetInt32());
+            Assert.True(anio.GetProperty("exclusiveMinimum").GetBoolean());
+            Assert.Equal(int.MaxValue, anio.GetProperty("maximum").GetInt32());
+        }
+
+        [Fact]
+        public void Contrato_MayorOIgual_EsUnMinimo()
+        {
+            Assert.Equal("""{"minimum":0,"type":"number","format":"decimal"}""", Compacto(Propiedad("Vehiculo", "Kilometraje")));
+        }
+
+        [Fact]
+        public void Contrato_PlazosOpcionales_TienenMinimoYSiguenSiendoNullable()
+        {
+            var dias = Propiedad("PeriodicidadMantenimiento", "Dias");
+
+            Assert.True(dias.GetProperty("nullable").GetBoolean());
+            Assert.Equal(0, dias.GetProperty("minimum").GetInt32());
+            Assert.True(dias.GetProperty("exclusiveMinimum").GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_LargoMaximo()
+        {
+            var descripcion = Propiedad("TipoDocumento", "Descripcion");
+
+            Assert.Equal(100, descripcion.GetProperty("maxLength").GetInt32());
+            Assert.True(descripcion.GetProperty("nullable").GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_ComparacionEntrePropiedades_EsUnaExtensionDeLaPropiedad()
+        {
+            Assert.Equal("""[{"operador":"mayorOIgual","propiedad":"FechaInicio"}]""",
+                Compacto(Propiedad("ServicioReparador", "FechaFin").GetProperty(ExtensionesContrato.Comparaciones)));
+            Assert.Equal("""[{"operador":"menorOIgual","propiedad":"FechaFin"}]""",
+                Compacto(Propiedad("ServicioReparador", "FechaInicio").GetProperty(ExtensionesContrato.Comparaciones)));
+        }
+
+        [Fact]
+        public void Contrato_AlMenosUno_EsUnaExtensionDelEsquema()
+        {
+            var regla = Assert.Single(Esquema("PeriodicidadMantenimiento").GetProperty(ExtensionesContrato.AlMenosUno).EnumerateArray());
+
+            Assert.Equal(["Kilometros", "Dias", "Meses", "Anios"], regla.GetProperty("propiedades").EnumerateArray().Select(p => p.GetString()));
+            Assert.Equal(Domain.Validators.ValidadorPeriodicidadMantenimiento.PropiedadPlazos, regla.GetProperty("nombre").GetString());
+            Assert.Equal(Domain.Validators.ValidadorPeriodicidadMantenimiento.MensajeSinPlazos, regla.GetProperty("mensaje").GetString());
+        }
+
+        [Fact]
+        public void Contrato_ReglasSinValidador_NoCambianElEsquema()
+        {
+            //EsDefault no tiene reglas; MontoManoObra tampoco (sin minimo).
+            Assert.Equal("""{"type":"boolean"}""", Compacto(Propiedad("PeriodicidadMantenimiento", "EsDefault")));
+            Assert.Equal("""{"type":"number","format":"decimal"}""", Compacto(Propiedad("ServicioReparador", "MontoManoObra")));
         }
 
         #endregion
