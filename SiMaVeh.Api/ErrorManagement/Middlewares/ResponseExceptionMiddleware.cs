@@ -10,7 +10,7 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
 {
     /// <summary>
     /// Manejo de las excepciones no controladas: las registra en el log y responde 500 con la lista de mensajes, en el
-    /// mismo formato que los errores de validacion de /auth (["mensaje"]).
+    /// formato de error de toda la API (["mensaje"], ver <see cref="ResultadoErrores"/>).
     /// </summary>
     /// <remarks>
     /// - Si el cliente corto el pedido, no es un error de la API: se registra como informacion y no se responde nada.
@@ -57,11 +57,10 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
         private static bool EsViolacionDeClaveForanea(DbUpdateException e) =>
             e.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
 
-        private static async Task ResponderAsync(HttpContext context, int status, string mensaje)
+        private static Task ResponderAsync(HttpContext context, int status, string mensaje)
         {
             context.Response.Clear();
-            context.Response.StatusCode = status;
-            await context.Response.WriteAsJsonAsync(new[] { mensaje });
+            return ResultadoErrores.EscribirAsync(context, status, [mensaje]);
         }
     }
 }

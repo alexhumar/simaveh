@@ -49,7 +49,7 @@ Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Un cuerpo 
 - La URL de `@odata.id` es absoluta y usa la raíz del servicio que informa la propia API (el `@odata.context` de `GET /simaveh`), por ejemplo `https://localhost:44340/simaveh/Marcas(1)`.
 - El enlace tiene que tener la forma `<raíz>/Set(clave)` y apuntar al tipo de la navegación (o a un derivado: un `Automoviles(5)` vale para la navegación `Vehiculo`). Un enlace relativo, mal formado, sin clave o a otro entity set responde **400**.
 - Si la entidad o la relacionada no existe (o es ajena), responde 404. Si la navegación no admite esa operación, 501.
-- **No hay operación para vaciar una relación simple**: una vez asignada, solo se puede reemplazar por otra. Ver [pendientes](pendientes.md).
+- **Las relaciones simples no se vacían**: una vez asignada, solo se reemplaza por otra. Es una decisión de diseño ([decisiones](decisiones.md)).
 - Qué operaciones admite cada relación está en la columna "Asignación" de cada entidad ([02 - Dominio](02-dominio/README.md)).
 - Un alta con relaciones son varios pedidos: POST de la entidad, después un `$ref` por relación. No es atómico: si falla un `$ref`, la entidad queda creada sin esa relación.
 
@@ -67,7 +67,7 @@ Todas las colecciones admiten:
 | `$expand` | `$expand=Marca,Categorias` | Un solo nivel de profundidad. No disponible en las entidades sin navegaciones (catálogos de tipos, Monedas, Fluidos, Aceites, EquipamientosAirbags, UbicacionesPieza). |
 
 - `$search` no está habilitado.
-- **Paginación del servidor**: las colecciones devuelven como máximo **25 elementos por respuesta**. Si hay más, la respuesta incluye `@odata.nextLink`. Pedir `$top` mayor a 25 devuelve igual 25 por página (ver [pendientes](pendientes.md)).
+- **Paginación del servidor**: las colecciones devuelven como máximo **25 elementos por respuesta**. Si hay más, la respuesta incluye `@odata.nextLink`. Un `$top` mayor a 25 devuelve igual 25, con el `@odata.nextLink` hacia el resto: el cliente tiene que seguirlo o pedir de a 25 como máximo. El límite se publica en el contrato, en cada operación que pagina (`x-simaveh-tamanio-pagina`, ver [Contrato OpenAPI](#contrato-openapi)). Se mantiene por decisión ([decisiones](decisiones.md)).
 - `$expand` usa el nombre de la **propiedad de navegación** (`Categorias`), no el del entity set (`CategoriasMarca`).
 - Las entidades de un tipo abstracto expandidas traen `@odata.type` con su tipo concreto (ej. `#SiMaVeh.Domain.Models.Reparador`).
 
@@ -75,7 +75,7 @@ Todas las colecciones admiten:
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, enlace de `$ref` inválido, reglas de cuentas | Lista de mensajes. En las rutas OData llega como `{ "@odata.context": ..., "value": ["mensaje", ...] }`; en `/auth`, como `["mensaje", ...]`. El de un enlace de `$ref` inválido llega vacío. |
+| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
@@ -86,7 +86,7 @@ Todas las colecciones admiten:
 
 Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
 
-**Discrepancia conocida**: el contrato declara el 400 como `string[]`, pero en las rutas OData llega envuelto en `{ "value": [...] }`. Los clientes tienen que aceptar las dos formas.
+**Un solo formato**: todo error con cuerpo (400, 401 del login, 409, 429 y 500) es una lista JSON de mensajes, `["mensaje", ...]`, con `Content-Type: application/json` y las tildes sin escapar. Vale igual en las rutas OData (sin `@odata.context` ni `value`) y fuera de ellas. El contrato lo declara con el esquema `ErroresValidacion`: en el 400 de las operaciones que validan un cuerpo, asignan un `$ref` o aceptan opciones de consulta, y en la respuesta `default` (409 y 500). Hasta la 0.15.0, en las rutas OData el 400 llegaba como `{ "@odata.context": ..., "value": [...] }`, el de un `$ref` inválido llegaba vacío y el de una opción de consulta inválida traía el stack trace.
 
 ## Próximos mantenimientos
 
@@ -119,10 +119,39 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   ```
 
   El front deriva de ahí qué botones y pantallas muestra a cada rol. Así, los permisos se definen **en un solo lugar**: la API.
+- Las operaciones de colección que paginan desde el servidor declaran el máximo de elementos por respuesta en la extensión **`x-simaveh-tamanio-pagina`**. Sale del mismo `[EnableQuery(PageSize = ...)]` que lo aplica:
+
+  ```json
+  "get": { "x-simaveh-tamanio-pagina": 25, ... }
+  ```
+
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
+- **Errores**: el 400 se declara con el esquema `ErroresValidacion` (`string[]`) en las operaciones que validan un cuerpo (POST, PUT, PATCH y altas desde el padre), en las que asignan un `$ref` (POST y PUT) y en las que aceptan opciones de consulta. La respuesta `default` (409, 500) usa el mismo esquema, en lugar del error de OData que propone la conversión, que la API no responde ([Errores](#errores)).
 - Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:
   - La forma duplicada con la clave como segmento (`/Provincias/{key}`).
   - Los `DeleteRef` sin implementar.
   - Los `$ref` sobre navegaciones que no los admiten.
-- Limitación: el contrato marca como opcionales (nullable) todos los textos, aunque el validador los exija. La obligatoriedad real es la de [02 - Dominio](02-dominio/README.md).
+- **Reglas de validación**: los esquemas de las entidades publican las reglas de sus validadores ([02 - Dominio](02-dominio/README.md)), para que un cliente valide lo mismo que la API antes de enviar. Salen de los validadores al generar el contrato, así que no hay una copia que mantener.
+
+  | Regla del validador | En el esquema |
+  | --- | --- |
+  | Obligatoria (`NotNull`) | La propiedad deja de ser `nullable` |
+  | Texto no vacío (`NotEqual("")`) | `minLength: 1` |
+  | Mayor que / mayor o igual que un valor | `minimum`, con `exclusiveMinimum: true` si es estricta (ídem `maximum`) |
+  | Largo máximo | `maxLength` |
+  | Comparación con otra propiedad | Extensión **`x-simaveh-comparaciones`** en la propiedad |
+  | Al menos una de varias propiedades | Extensión **`x-simaveh-al-menos-uno`** en el esquema de la entidad |
+
+  ```json
+  "FechaFin": { "type": "string", "format": "date-time",
+    "x-simaveh-comparaciones": [{ "operador": "mayorOIgual", "propiedad": "FechaInicio" }] }
+
+  "x-simaveh-al-menos-uno": [{ "propiedades": ["Kilometros", "Dias", "Meses", "Anios"], "nombre": "Plazos",
+    "mensaje": "La periodicidad tiene que indicar kilometros o un plazo de tiempo (dias, meses o anios)." }]
+  ```
+
+  - Operadores: `igual`, `distinto`, `menor`, `menorOIgual`, `mayor`, `mayorOIgual`. `nombre` es el que usa la API en el error; `mensaje`, su texto.
+  - Cada esquema publica las reglas de las propiedades que declara. Las heredadas están en el esquema del tipo base (`allOf`), con las reglas del validador de ese tipo.
+  - No se publican las reglas que no tienen forma en el esquema: las condicionales (`When`), los predicados (`Must`), los valores de las enumeraciones y las relaciones obligatorias (hoy desactivadas). Si se agrega una regla de esos tipos, el cliente no la conoce hasta que la API la rechaza.
+  - Un texto con solo espacios cumple `minLength: 1`, igual que en la API (ver [pendientes](pendientes.md)).

@@ -78,7 +78,7 @@ namespace SiMaVeh.Api.Test
         private static async Task<string[]> MensajesAsync(HttpResponseMessage respuesta)
         {
             using var documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync(Ct));
-            return [.. documento.RootElement.GetProperty("value").EnumerateArray().Select(m => m.GetString())];
+            return [.. documento.RootElement.EnumerateArray().Select(m => m.GetString())];
         }
 
         private static string[] Mensajes<T>(AbstractValidator<T> validador, T entidad) =>
@@ -268,6 +268,7 @@ namespace SiMaVeh.Api.Test
             //El Pais tiene el Id de una Marca inexistente, y viceversa: se prueban los dos sentidos.
             var aPais = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{Url($"Paises({IdMarca})")}"), Ct);
             Assert.Equal(HttpStatusCode.BadRequest, aPais.StatusCode);
+            Assert.Equal([MensajesApi.EnlaceInvalido], await MensajesAsync(aPais));
 
             await e.Host.EnDominioAsync(async ctx =>
             {
@@ -293,6 +294,7 @@ namespace SiMaVeh.Api.Test
             var respuesta = await e.Admin.PutAsync(Url($"GruposModelo({IdGrupo})/Marca/$ref"), Ref($"http://localhost{ruta}"), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+            Assert.Equal([MensajesApi.EnlaceInvalido], await MensajesAsync(respuesta));
         }
 
         [Fact]
