@@ -118,10 +118,11 @@ namespace SiMaVeh.Api.Test
             var e = await EscenarioAsync();
             using var _ = e.Host;
 
-            var respuesta = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":0}"), Ct);
+            //Solo espacios: se recorta y queda vacio.
+            var respuesta = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":\"   \"}"), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
-            Assert.Equal(Mensajes(new ValidadorTelefono(), new Telefono()), await MensajesAsync(respuesta));
+            Assert.Equal(Mensajes(new ValidadorTelefono(), new Telefono { Numero = string.Empty }), await MensajesAsync(respuesta));
             Assert.Equal(0, await e.Host.EnDominioAsync(ctx => ctx.Telefonos.CountAsync(Ct)));
         }
 
@@ -196,7 +197,7 @@ namespace SiMaVeh.Api.Test
             using var _ = e.Host;
 
             //Deep insert: un Usuario no puede crear un ModeloVehiculo (catalogo de Administrador) dentro de su automovil.
-            var cuerpo = "{\"Patente\":\"NUEVA\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo\":{\"Version\":\"Colado\"}}";
+            var cuerpo = "{\"Patente\":\"AB123CD\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo\":{\"Version\":\"Colado\"}}";
             var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json(cuerpo), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
@@ -223,7 +224,7 @@ namespace SiMaVeh.Api.Test
             var e = await EscenarioAsync();
             using var _ = e.Host;
 
-            var cuerpo = $"{{\"Patente\":\"NUEVA\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo@odata.bind\":\"http://localhost{Url($"ModelosVehiculo({IdModelo})")}\"}}";
+            var cuerpo = $"{{\"Patente\":\"AB123CD\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo@odata.bind\":\"http://localhost{Url($"ModelosVehiculo({IdModelo})")}\"}}";
             var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json(cuerpo), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);

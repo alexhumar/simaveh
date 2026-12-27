@@ -56,7 +56,7 @@ namespace SiMaVeh.Domain.Test.Models
             ["PeriodicidadMantenimiento"] = (() => new PeriodicidadMantenimiento().Cambiar(RepuestoDisco()).Cambiar(Focus16()), "Periodicidad (R-1) (Pieza) Disco - Ford Focus 1.6"),
             ["Usuario"] = (() => new Usuario { Nombre = "Ana", Apellido = "Gomez" }, "Gomez, Ana"),
             ["Reparador"] = (() => new Reparador { Nombre = "Juan", Apellido = "Perez" }, "Perez, Juan"),
-            ["Telefono"] = (() => new Telefono { Numero = 4444 }.Cambiar(new TipoTelefono { Id = 1, Nombre = "Celular" }), "(Celular) 4444"),
+            ["Telefono"] = (() => new Telefono { Numero = "4444" }.Cambiar(new TipoTelefono { Id = 1, Nombre = "Celular" }), "(Celular) 4444"),
             ["TipoDocumento"] = (() => new TipoDocumento { Nombre = "DNI" }, "DNI"),
             ["TipoEntidadReparadora"] = (() => new TipoEntidadReparadora { Nombre = "Taller" }, "Taller"),
             ["TipoFuenteEnergia"] = (() => new TipoFuenteEnergia { Nombre = "Nafta" }, "Nafta"),

@@ -9,9 +9,9 @@ Al crear la base (primera ejecución de la API), las migraciones cargan los **ca
 | Paises | 2 | Argentina y Uruguay |
 | Provincias | 43 | Las 23 provincias argentinas, la Ciudad Autónoma de Buenos Aires y los 19 departamentos de Uruguay |
 | Partidos | 548 | Partidos y departamentos de las provincias argentinas, las 15 comunas de CABA y uno por departamento de Uruguay, con su mismo nombre |
-| Localidades | 4.696 | Localidades argentinas, los 48 barrios de CABA y 364 localidades de Uruguay (en Montevideo, sus barrios). **Sin código postal** (ver [pendientes](pendientes.md)) |
+| Localidades | 4.686 | Localidades argentinas, los 48 barrios de CABA y 364 localidades de Uruguay (en Montevideo, sus barrios). Sin código postal (es opcional) |
 | Monedas | 179 | Todas las monedas de la norma ISO 4217, con el código como Id y el nombre en español |
-| Marcas | 584 | Marcas de automóviles, neumáticos, lubricantes, fluidos, repuestos y combustibles, con sus categorías |
+| Marcas | 582 | Marcas de automóviles, neumáticos, lubricantes, fluidos, repuestos y combustibles, con sus categorías |
 | CategoriasMarca | 6 | Automóvil, Fluido, Fuente de Energía, Lubricante, Neumático, Repuesto |
 | TiposFuenteEnergia | 6 | Bio, Carbón, Petróleo, Gas Natural, Alcohol, Electricidad |
 | FuentesEnergia | 35 | Combustibles y cargas comerciales de Argentina y Uruguay (Nafta Super, Infinia, V-Power, Súper 95 de ANCAP, Max Premium de Puma, GNC, Biodiesel, carga eléctrica convencional / semi-rápida / rápida, ...), con su marca y tipo |
@@ -32,6 +32,8 @@ Al crear la base (primera ejecución de la API), las migraciones cargan los **ca
 | TiposTelefono | 6 | Casa, Móvil, Trabajo, Fax laboral, Fax personal, Localizador |
 
 El detalle de los nombres y descripciones de los catálogos de tipos está en [Personas y reparadores](02-dominio/personas-y-reparadores.md#catálogos-de-tipos).
+
+Los datos iniciales cumplen las mismas reglas que los datos nuevos: no repiten lo que no se puede repetir, respetan los formatos y no tienen espacios de más (lo verifica `DatosInicialesTests`). En la 0.18.0, la migración `DatosInicialesSinRepetidos` quitó 2 marcas que se repetían con otras mayúsculas (`LAUBER`, `TESLA`) y 10 localidades repetidas en el mismo partido, y le sacó un espacio final a un nombre. Lo que apuntaba a una fila quitada (direcciones, grupos, neumáticos, repuestos, fuentes de energía y categorías) pasó a la que quedó.
 
 ## Modelos y recomendaciones
 

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.DataAccess.Model;
 using System;
 using System.Threading.Tasks;
 
@@ -38,6 +39,13 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
             {
                 logger.LogError(e, "Error SiMaVeh con la respuesta ya iniciada: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
                 throw;
+            }
+            catch (ExcepcionDatosDuplicados e)
+            {
+                logger.LogInformation("Cambio rechazado por datos repetidos: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+
+                context.Response.Clear();
+                await ResultadoErrores.EscribirAsync(context, StatusCodes.Status400BadRequest, e.Errores);
             }
             catch (DbUpdateException e) when (EsViolacionDeClaveForanea(e))
             {

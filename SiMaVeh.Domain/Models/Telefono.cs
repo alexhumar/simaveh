@@ -12,7 +12,7 @@ namespace SiMaVeh.Domain.Models
         /// <summary>
         /// Numero
         /// </summary>
-        public virtual int Numero { get; set; }
+        public virtual string Numero { get; set; }
 
         /// <summary>
         /// Tipo
