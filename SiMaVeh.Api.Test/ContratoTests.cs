@@ -175,7 +175,7 @@ namespace SiMaVeh.Api.Test
             var nombre = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get);
             var valor = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre/$value", HttpMethod.Get);
 
-            Assert.Equal("SiMaVeh.Domain.Models.Provincia", ContratoFixture.IdReferencia(put.RequestBody.Content["application/json"].Schema));
+            Assert.Equal("SiMaVeh.Domain.Models.ProvinciaEscritura", ContratoFixture.IdReferencia(put.RequestBody.Content["application/json"].Schema));
             Assert.Contains("204", put.Responses.Keys);
             Assert.Equal(JsonSchemaType.String, nombre.Responses["200"].Content["application/json"].Schema.Properties["value"].Type & ~JsonSchemaType.Null);
             Assert.Contains("text/plain", valor.Responses["200"].Content.Keys);
@@ -305,6 +305,42 @@ namespace SiMaVeh.Api.Test
                 .Select(o => o.Nombre);
 
             Assert.Empty(opcionales);
+        }
+
+        [Theory]
+        [InlineData("/Provincias", "POST", "Provincia")]
+        [InlineData("/Provincias({Id})", "PATCH", "Provincia")]
+        [InlineData("/Provincias({Id})", "PUT", "Provincia")]
+        [InlineData("/Automoviles", "POST", "Automovil")]
+        [InlineData("/Automoviles({Id})/ServiciosReparadores", "POST", "ServicioReparador")]
+        public void Contrato_AltasYEdiciones_UsanElEsquemaDeEscritura(string path, string metodo, string tipo)
+        {
+            var cuerpo = Operacion(Prefijo + path, HttpMethod.Parse(metodo)).RequestBody.Content["application/json"].Schema;
+
+            Assert.Equal($"SiMaVeh.Domain.Models.{tipo}Escritura", ContratoFixture.IdReferencia(cuerpo));
+        }
+
+        [Fact]
+        public void Contrato_EsquemaDeEscritura_EsLaEntidadMasUnEnlacePorRelacionSimple()
+        {
+            //Las heredadas incluidas (Automovil: las de Vehiculo); las colecciones no van en el cuerpo.
+            var escritura = Documento.Components.Schemas["SiMaVeh.Domain.Models.AutomovilEscritura"];
+
+            Assert.Equal("SiMaVeh.Domain.Models.Automovil", ContratoFixture.IdReferencia(escritura.AllOf[0]));
+            var enlaces = escritura.AllOf[1].Properties;
+            Assert.Equal(["ModeloVehiculo@odata.bind", "Usuario@odata.bind"], enlaces.Keys);
+            Assert.All(enlaces.Values, e => Assert.Equal((JsonSchemaType.String, "uri"), (e.Type, e.Format)));
+            Assert.Empty(escritura.AllOf[1].Required ?? new HashSet<string>());
+        }
+
+        [Fact]
+        public void Contrato_EntidadesSinRelacionesSimples_UsanSuEsquema()
+        {
+            var cuerpo = Operacion($"{Prefijo}/Marcas", HttpMethod.Post).RequestBody.Content["application/json"].Schema;
+
+            Assert.Equal("SiMaVeh.Domain.Models.Marca", ContratoFixture.IdReferencia(cuerpo));
+            Assert.DoesNotContain("SiMaVeh.Domain.Models.MarcaEscritura", Documento.Components.Schemas.Keys);
+            Assert.DoesNotContain("SiMaVeh.Domain.Models.VehiculoEscritura", Documento.Components.Schemas.Keys);
         }
 
         [Fact]

@@ -36,7 +36,7 @@ namespace SiMaVeh.Api.Contrato
     /// No se publican las reglas con condiciones (When/Unless), los predicados (Must) ni las de navegaciones.
     /// <para>
     /// Tambien marca con x-simaveh-mayusculas las propiedades que la API pasa a mayusculas al recibirlas
-    /// (<see cref="DeserializadorSinRelaciones.EnMayusculas"/>): su formato se valida sobre el valor en mayusculas.
+    /// (<see cref="DeserializadorCuerpos.EnMayusculas"/>): su formato se valida sobre el valor en mayusculas.
     /// </para>
     /// </remarks>
     public class DescriptorReglasValidacion(IEdmModel edmModel, IServiceScopeFactory scopes) : IDescriptorReglasValidacion
@@ -78,7 +78,7 @@ namespace SiMaVeh.Api.Contrato
 
         private static void MarcarMayusculas(OpenApiSchema esquema, string tipo)
         {
-            foreach (var (_, propiedad) in DeserializadorSinRelaciones.EnMayusculas.Where(m => m.Tipo == tipo))
+            foreach (var (_, propiedad) in DeserializadorCuerpos.EnMayusculas.Where(m => m.Tipo == tipo))
             {
                 if (esquema.Properties?.TryGetValue(propiedad, out var esquemaPropiedad) == true && esquemaPropiedad is OpenApiSchema conMayusculas)
                 {

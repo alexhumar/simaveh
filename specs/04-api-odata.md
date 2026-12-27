@@ -25,10 +25,10 @@ Las 33 entidades exponen las mismas operaciones. Las respuestas son JSON OData (
 | Obtener | `GET /simaveh/Marcas(1)` | 200 con la entidad; 404 si no existe |
 | Navegación | `GET /simaveh/Marcas(1)/Categorias`, `GET /simaveh/GruposModelo(3)/Marca` | 200 con la colección o la entidad relacionada |
 | Propiedad suelta | `GET /simaveh/Provincias(1)/Nombre` | 200 con el valor |
-| Crear | `POST /simaveh/Marcas` + JSON | 201 con la entidad creada (incluye el Id); 400 si no valida o si el cuerpo trae relaciones |
-| Crear desde el padre | `POST /simaveh/Automoviles(5)/ServiciosReparadores` + JSON | 201 con el hijo ya vinculado; 404 si el padre no existe o es ajeno. Solo para los tres casos de la [matriz](06-roles-y-propiedad.md#matriz-de-operaciones). |
-| Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si no valida, si el cuerpo trae relaciones o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
-| Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 si la entidad resultante no valida, si el cuerpo trae relaciones o si cambia el `Id` ("El Id no se puede modificar."), sin guardar nada; 404 |
+| Crear | `POST /simaveh/Marcas` + JSON | 201 con la entidad creada (incluye el Id); 400 si no valida, si un enlace no es válido o si el cuerpo trae entidades anidadas o colecciones ([Relaciones](#relaciones)) |
+| Crear desde el padre | `POST /simaveh/Automoviles(5)/ServiciosReparadores` + JSON | 201 con el hijo ya vinculado (y con las demás relaciones del cuerpo); 404 si el padre no existe o es ajeno. Solo para los tres casos de la [matriz](06-roles-y-propiedad.md#matriz-de-operaciones). |
+| Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si la entidad resultante no valida, si un enlace no es válido, si el cuerpo trae entidades anidadas o colecciones o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
+| Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 si la entidad resultante no valida, si un enlace no es válido, si el cuerpo trae entidades anidadas o colecciones o si cambia el `Id` ("El Id no se puede modificar."), sin guardar nada; 404 |
 | Borrar | `DELETE /simaveh/Marcas(1)` | 204; 404 si no existe; 409 si otras entidades lo referencian ([08](08-persistencia-y-operacion.md#borrado)) |
 
 Claves:
@@ -36,9 +36,28 @@ Claves:
 - Numéricas: `Marcas(1)`.
 - De texto, entre comillas simples: `Monedas('ARS')`, `EquipamientosAirbags('CALLNN')`, `UbicacionesPieza('IS')`.
 
-## Relaciones (`$ref`)
+## Relaciones
 
-Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Un cuerpo con una relación, sea una entidad anidada (`"Marca": { ... }`), una colección (`"Categorias": [ ... ]`) o un enlace `@odata.bind`, responde **400** "Las relaciones no van en el cuerpo: '<navegación>' se asigna con $ref.", y no se crea ni modifica nada. Las relaciones se asignan aparte, entre entidades que ya existen:
+### En el cuerpo (`@odata.bind`)
+
+Desde la 0.20.0, el alta y la edición (POST, PUT, PATCH y altas desde el padre) asignan las **relaciones simples** en el mismo cuerpo, con un enlace por relación:
+
+```json
+POST /simaveh/Provincias
+{ "Nombre": "Córdoba", "Pais@odata.bind": "https://localhost:44340/simaveh/Paises(1)" }
+```
+
+- **Es atómico**: la entidad, sus valores y sus relaciones se guardan juntos. Si un enlace no es válido, apunta a un registro que no existe (o es ajeno) o la entidad resultante no cumple una regla, responde **400** y no se crea ni modifica nada.
+- Las reglas que dependen de una relación se controlan en el alta: un Usuario con el tipo DNI y un número que no lo es, un tipo de cambio con la misma moneda de origen y destino, una provincia repetida en el país del enlace.
+- El enlace sigue las mismas reglas que el de `$ref` (URL absoluta con la raíz del servicio, forma `<raíz>/Set(clave)`, tipo de la navegación o un derivado). Mensajes: "El enlace de '<navegación>' no es válido: ..." y "El enlace de '<navegación>' apunta a un registro que no existe.". Un enlace a un registro ajeno responde igual que uno inexistente, para no revelar si existe.
+- Se pueden enlazar las mismas relaciones que admite el `PUT .../$ref` (columna "Asignación" de [02 - Dominio](02-dominio/README.md)). Las relaciones con personas siguen las reglas de propiedad: un Usuario solo enlaza a su propio Usuario ([06](06-roles-y-propiedad.md)).
+- En un alta desde el padre, la relación con el padre la fija la ruta: si el cuerpo trae un enlace a esa misma navegación, prevalece el padre de la ruta.
+- En el PUT, las relaciones que no vienen en el cuerpo se conservan (no se vacían); la entidad resultante, con ellas, se valida antes de guardar.
+- **No van en el cuerpo** las entidades anidadas (`"Marca": { ... }`, 400 "Las entidades relacionadas no van en el cuerpo: 'Marca' se asigna con un enlace ('Marca@odata.bind') o con $ref.") ni las colecciones, tampoco como enlaces (`"Categorias": [ ... ]` o `"Categorias@odata.bind": [ ... ]`, 400 "Las colecciones no van en el cuerpo: los elementos de 'Categorias' se agregan con $ref."). Tampoco crean ni modifican nada.
+
+### Con `$ref`
+
+Las relaciones también se asignan aparte, entre entidades que ya existen. Las colecciones se modifican solo así:
 
 | Operación | Ruta | Cuerpo | Resultado |
 | --- | --- | --- | --- |
@@ -52,7 +71,6 @@ Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Un cuerpo 
 - **Asignar una relación simple valida la entidad resultante**, como el PATCH: si no cumple una regla que depende de esa relación (por ejemplo, asignar el tipo DNI a una persona con un número que no lo es, o la misma moneda como origen y destino), responde **400** con los mensajes del validador y no se asigna. Las reglas de datos que no se repiten también se controlan ([Errores](#errores)).
 - **Las relaciones simples no se vacían**: una vez asignada, solo se reemplaza por otra. Es una decisión de diseño ([decisiones](decisiones.md)).
 - Qué operaciones admite cada relación está en la columna "Asignación" de cada entidad ([02 - Dominio](02-dominio/README.md)).
-- Un alta con relaciones son varios pedidos: POST de la entidad, después un `$ref` por relación. No es atómico: si falla un `$ref`, la entidad queda creada sin esa relación.
 
 ## Opciones de consulta
 
@@ -76,7 +94,7 @@ Todas las colecciones admiten:
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| 400 | Validación del dominio, dato repetido, datos mal formados, relaciones en el cuerpo, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
+| 400 | Validación del dominio, dato repetido, datos mal formados, entidades anidadas o colecciones en el cuerpo, enlace del cuerpo inválido o inexistente, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
@@ -131,6 +149,7 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   ```
 
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
+- **Cuerpos de escritura**: el cuerpo de POST, PUT, PATCH y de las altas desde el padre de una entidad con relaciones simples es el esquema **`<Entidad>Escritura`** (por ejemplo `SiMaVeh.Domain.Models.ProvinciaEscritura`): `allOf` de la entidad y un objeto con una propiedad `"<Navegación>@odata.bind"` (`string`, `format: uri`, opcional) por cada relación simple, incluidas las heredadas. Las entidades sin relaciones simples (Marca, los catálogos) usan su esquema.
 - **Errores**: el 400 se declara con el esquema `ErroresValidacion` (`string[]`) en las operaciones que validan un cuerpo (POST, PUT, PATCH y altas desde el padre), en las que asignan un `$ref` (POST y PUT) y en las que aceptan opciones de consulta. El DELETE de una entidad declara el 409 con el mismo esquema. La respuesta `default` (500) también lo usa, en lugar del error de OData que propone la conversión, que la API no responde ([Errores](#errores)).
 - Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:

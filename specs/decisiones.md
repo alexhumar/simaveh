@@ -4,6 +4,18 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-26 — Altas y ediciones atómicas: relaciones simples como enlaces en el cuerpo (API 0.20.0)
+
+Figuraba como pendiente ("Altas con relaciones no atómicas"): crear una entidad con relaciones eran varios pedidos (POST y un `$ref` por relación). Si fallaba un `$ref`, la entidad quedaba creada sin esa relación, y las reglas que dependen de una relación (DNI, monedas distintas) recién se controlaban en el segundo pedido.
+
+- **Enlaces en el cuerpo** (decisión del usuario): el alta y la edición (POST, PUT, PATCH y altas desde el padre) aceptan `Navegacion@odata.bind` en las relaciones simples, y todo se guarda junto. Si un enlace no es válido, no existe o es ajeno, o la entidad resultante no cumple las reglas, responde 400 y no se guarda nada. Ajusta la decisión de 2019 ("relaciones por `$ref`"): los enlaces sí van en el cuerpo; las entidades anidadas siguen rechazadas, porque crearían o modificarían otra entidad sin pasar por la matriz de acceso ni por sus validadores (la corrección de la 0.11.0).
+- **Las colecciones siguen por `$ref`**: ni anidadas ni como enlaces. Agregar o quitar elementos es otra operación (y las N:M no son parte del alta).
+- **Las mismas reglas que el `$ref`**: la forma del enlace, la propiedad (un Usuario solo enlaza a su Usuario y a lo suyo; lo ajeno responde como inexistente, para no revelar si existe) y el método de relación del dominio, así los dos lados quedan consistentes. En el alta desde el padre prevalece el padre de la ruta.
+- **El PUT valida la entidad resultante** (corrección encontrada al implementarlo): validaba solo el cuerpo, sin las relaciones que la entidad ya tenía, así que un PUT podía dejar un número que no es DNI en una persona con tipo DNI. Ahora reemplaza los valores, asigna los enlaces y valida la entidad antes de guardar, como el PATCH.
+- **El validador es el del tipo real** (corrección): con los proxies de EF, el contenedor resolvía el validador de un tipo base (el de `Vehiculo` para un `Automovil`), y un PATCH o un `$ref` podía saltear las reglas del tipo concreto.
+- **Contrato**: los cuerpos de escritura son esquemas `<Entidad>Escritura`, la entidad más un enlace opcional por relación simple, así el front genera los tipos sin escribirlos a mano.
+- **Relaciones obligatorias**: con el alta en un pedido, los validadores ya podrían exigir relaciones. No se decidió cuáles: queda en [pendientes](pendientes.md).
+
 ## 2026-12-26 — Reglas que dependen de una relación, periodicidades sin repetir y catálogos calculados de solo lectura (API 0.19.0)
 
 Figuraban como pendientes ("Tipo de cambio", "Periodicidad de mantenimiento" y "EquipamientosAirbags / UbicacionesPieza"). Además, al validar el DNI según el tipo de documento (0.18.0) quedó a la vista que asignar una relación por `$ref` no validaba nada: una persona con un número que no es DNI podía pasar a tener tipo DNI.
@@ -197,7 +209,7 @@ En la revisión general aparecieron tres defectos, que se corrigen, y cuatro mej
 ## 2019–2020 — Diseño original
 
 - **API OData** sobre ASP.NET Core, con un controller genérico por entidad.
-- **Relaciones por `$ref`**: los cuerpos de alta y modificación no llevan relaciones (2019-02-04). Por eso las validaciones de relaciones obligatorias se dejaron comentadas *"hasta poder ingresarlos en un único request"*.
+- **Relaciones por `$ref`**: los cuerpos de alta y modificación no llevan relaciones (2019-02-04). Desde la 0.20.0 las relaciones simples van también en el cuerpo, como enlaces (decisión del 2026-12-26). Por eso las validaciones de relaciones obligatorias se dejaron comentadas *"hasta poder ingresarlos en un único request"*.
 - **Claves calculadas** para `UbicacionPieza` (2019-01-31) y `EquipamientoAirbags`: el Id describe la combinación.
 - **Moneda con el código ISO como clave.**
 - **Límite de resultados desde el servidor** (2019-01-29): las colecciones paginan de a 25.

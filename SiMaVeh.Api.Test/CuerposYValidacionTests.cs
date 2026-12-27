@@ -17,8 +17,9 @@ using System.Threading.Tasks;
 namespace SiMaVeh.Api.Test
 {
     /// <summary>
-    /// Cuerpos de POST/PUT/PATCH y enlaces de $ref: los cuerpos llevan solo propiedades simples (las relaciones van por
-    /// $ref), PATCH valida la entidad resultante y un enlace de $ref tiene que apuntar al tipo de la navegacion.
+    /// Cuerpos de POST/PUT/PATCH y enlaces de $ref: los cuerpos no llevan entidades anidadas ni colecciones (las relaciones
+    /// simples van como enlaces, ver <see cref="EnlacesCuerpoTests"/>), PATCH valida la entidad resultante y un enlace de
+    /// $ref tiene que apuntar al tipo de la navegacion.
     /// </summary>
     public class CuerposYValidacionTests
     {
@@ -219,16 +220,18 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
-        public async Task Post_ConEnlaceBind_Responde400()
+        public async Task Post_ConEnlacesAUnaColeccion_Responde400()
         {
             var e = await EscenarioAsync();
             using var _ = e.Host;
 
-            var cuerpo = $"{{\"Patente\":\"AB123CD\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"ModeloVehiculo@odata.bind\":\"http://localhost{Url($"ModelosVehiculo({IdModelo})")}\"}}";
-            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json(cuerpo), Ct);
+            //Los elementos de una coleccion se agregan con $ref: en el cuerpo solo van los enlaces de las relaciones simples.
+            var cuerpo = $"{{\"Nombre\":\"Otra\",\"Categorias@odata.bind\":[\"http://localhost{Url("CategoriasMarca(1)")}\"]}}";
+            var respuesta = await e.Admin.PostAsync(Url("Marcas"), Json(cuerpo), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
-            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Automoviles.CountAsync(Ct)));
+            Assert.Contains(string.Format(MensajesApi.ColeccionEnCuerpo, nameof(Marca.Categorias)), await respuesta.Content.ReadAsStringAsync(Ct));
+            Assert.Equal(1, await e.Host.EnDominioAsync(ctx => ctx.Marcas.CountAsync(Ct)));
         }
 
         [Fact]
