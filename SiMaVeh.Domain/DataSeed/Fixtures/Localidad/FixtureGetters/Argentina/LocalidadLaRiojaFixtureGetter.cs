@@ -185,7 +185,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(2494, LocalidadLaRioja.LaRepresa),
                 datosEntidadBuilder.Build(2495, LocalidadLaRioja.LaRepresita),
                 datosEntidadBuilder.Build(2496, LocalidadLaRioja.LasVentanitas),
-                datosEntidadBuilder.Build(2497, LocalidadLaRioja.VillaNidia),
                 datosEntidadBuilder.Build(2498, LocalidadLaRioja.PozoDePiedra)
             ]);
             localidades.Add(partidoFixtureGetter.FindByNombre(PartidoLaRioja.Independencia).Id,

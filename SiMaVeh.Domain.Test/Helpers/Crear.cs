@@ -60,7 +60,7 @@ namespace SiMaVeh.Domain.Test.Helpers
 
         public static ServicioReparador ServicioReparador(long id = 1) => new() { Id = id, FechaInicio = new DateTime(2024, 1, 1), FechaFin = new DateTime(2024, 1, 2), KilometrajeVehiculo = 50000 };
 
-        public static Telefono Telefono(long id = 1) => new() { Id = id, Numero = 44440000 + (int)id };
+        public static Telefono Telefono(long id = 1) => new() { Id = id, Numero = $"{44440000 + id}" };
 
         public static TipoCambio TipoCambio(long id = 1) => new() { Id = id, CoeficienteCambio = 1000, Fecha = new DateTime(2024, 1, 1) };
 

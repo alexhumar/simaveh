@@ -10,17 +10,12 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 
 ## Reglas de negocio sin definir
 
-- **Duplicados**: no se impide repetir nombres (marcas, países), documentos de personas, patentes ni números de chasis.
-- **Formatos**: no se validan la patente, el número de teléfono, el documento, el código postal (CPA) ni el código ISO de la moneda.
-- **Teléfono como entero**: no admite prefijos internacionales, ceros iniciales ni números de más de 10 dígitos.
-- **Textos con solo espacios**: hoy pasan la validación de "obligatorio".
 - **Periodicidad de mantenimiento**: si una periodicidad `EsDefault` debe quedar sin modelo (hoy el modelo se ignora en las default), y si puede haber más de una periodicidad del mismo repuesto para el mismo modelo (hoy se usa la de menor Id).
 - **Próximos mantenimientos**: si hace falta avisar por otros medios (email, notificaciones) o guardar el historial de avisos. Hoy solo se consultan.
 - **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
 - **Tipo de cambio**: si las monedas de origen y destino pueden ser iguales (la validación existe pero está desactivada) y el sentido del coeficiente.
 - **EquipamientosAirbags / UbicacionesPieza**: si estos catálogos calculados se pueden modificar o borrar.
 - **Avisos por repuesto o por pieza**: los próximos mantenimientos se controlan por repuesto. Si el usuario registra el cambio con un repuesto específico (un filtro de una marca determinada), el genérico recomendado sigue figurando como vencido. Con los repuestos genéricos de los datos iniciales se va a notar más. Falta decidir si un reemplazo debería contar para todos los repuestos de la misma pieza.
-- **Códigos postales**: las localidades de los datos iniciales tienen el CPA vacío, aunque es obligatorio en las altas. Modificar una obliga a completarlo.
 - **Vehículos usados sin historial**: al cargar un auto con años y kilómetros, casi todos los repuestos recomendados figuran como vencidos hasta registrar sus cambios. Es la regla definida en la 0.12.0, pero con las recomendaciones iniciales aparece desde el primer auto.
 
 ## Seguridad y operación

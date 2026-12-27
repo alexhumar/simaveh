@@ -53,7 +53,7 @@ Tecnologías: .NET 10 (LTS), ASP.NET Core, OData 9, EF Core 10 con Npgsql (Postg
 
 ## Principios del modelo
 
-- **Igualdad por identidad**: dos entidades son la misma si son del mismo tipo y tienen el mismo Id. Una entidad sin Id (todavía no guardada) solo es igual a sí misma. Que dos registros tengan el mismo nombre **no** los hace iguales; la API hoy no impide duplicados por nombre (ver [pendientes](pendientes.md)).
+- **Igualdad por identidad**: dos entidades son la misma si son del mismo tipo y tienen el mismo Id. Una entidad sin Id (todavía no guardada) solo es igual a sí misma. Que dos registros tengan el mismo nombre **no** los hace iguales. Lo que no se puede repetir (nombres de catálogos, documentos, patentes) lo controla la API al guardar ([02 - Dominio](02-dominio/README.md)).
 - **Relaciones consistentes en ambos lados**: cambiar la provincia de un partido lo quita de la provincia anterior y lo agrega a la nueva. Lo mismo vale para todas las relaciones bidireccionales.
 - **Las relaciones no viajan en el cuerpo** de un alta o modificación: primero se crea la entidad y después se asignan sus relaciones con `$ref`. La excepción son las altas desde el padre. Ver [04 - API OData](04-api-odata.md).
 - **Lo ajeno no existe**: para una cuenta de rol Usuario, los datos de otros usuarios responden 404, como si no existieran.

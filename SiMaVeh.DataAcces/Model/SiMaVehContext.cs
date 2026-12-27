@@ -14,7 +14,8 @@ namespace SiMaVeh.DataAccess.Model
         IConfiguradorSiMaVehContext configuradorSiMaVehContext,
         IConfiguradorFiltrosPropiedad configuradorFiltrosPropiedad,
         IAlcanceDatos alcanceDatos,
-        ISincronizadorKilometraje sincronizadorKilometraje) : DbContext(options)
+        ISincronizadorKilometraje sincronizadorKilometraje,
+        IVerificadorUnicidad verificadorUnicidad) : DbContext(options)
     {
         /// <summary>
         /// Valor de <see cref="AlcanceUsuarioId"/> cuando no hay Usuario vinculado: no coincide con ningun Id.
@@ -26,6 +27,7 @@ namespace SiMaVeh.DataAccess.Model
         private readonly IDataSeeder dataSeeder = dataSeeder;
         private readonly IAlcanceDatos alcanceDatos = alcanceDatos;
         private readonly ISincronizadorKilometraje sincronizadorKilometraje = sincronizadorKilometraje;
+        private readonly IVerificadorUnicidad verificadorUnicidad = verificadorUnicidad;
 
         /// <summary>
         /// Ve todo (administrador o proceso interno). Lo leen los filtros globales de propiedad en cada consulta.
@@ -52,22 +54,32 @@ namespace SiMaVeh.DataAccess.Model
 
         /// <summary>
         /// Guarda los cambios. Antes, los servicios reparadores nuevos o modificados llevan su kilometraje al vehiculo
-        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion.
+        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion, y se controla que no se repitan datos
+        /// unicos (<see cref="IVerificadorUnicidad"/>).
         /// </summary>
+        /// <exception cref="ExcepcionDatosDuplicados">Un alta o una edicion repite un dato unico: no se guarda nada.</exception>
         public override int SaveChanges(bool acceptAllChangesOnSuccess)
         {
-            sincronizadorKilometraje.Sincronizar(ChangeTracker);
-            return base.SaveChanges(acceptAllChangesOnSuccess);
+            return SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
         }
 
         /// <summary>
         /// Guarda los cambios. Antes, los servicios reparadores nuevos o modificados llevan su kilometraje al vehiculo
-        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion.
+        /// (<see cref="ISincronizadorKilometraje"/>), en la misma transaccion, y se controla que no se repitan datos
+        /// unicos (<see cref="IVerificadorUnicidad"/>).
         /// </summary>
-        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        /// <exception cref="ExcepcionDatosDuplicados">Un alta o una edicion repite un dato unico: no se guarda nada.</exception>
+        public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
         {
             sincronizadorKilometraje.Sincronizar(ChangeTracker);
-            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+            var duplicados = await verificadorUnicidad.VerificarAsync(this, cancellationToken);
+            if (duplicados.Count > 0)
+            {
+                throw new ExcepcionDatosDuplicados(duplicados);
+            }
+
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
 
         /// <summary>

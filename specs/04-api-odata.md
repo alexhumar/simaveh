@@ -75,7 +75,7 @@ Todas las colecciones admiten:
 
 | Código | Cuándo | Cuerpo |
 | --- | --- | --- |
-| 400 | Validación del dominio, datos mal formados, relaciones en el cuerpo, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
+| 400 | Validación del dominio, dato repetido, datos mal formados, relaciones en el cuerpo, Id del cuerpo distinto del de la URL, enlace de `$ref` inválido, opción de consulta inválida (`$filter`, `$orderby`, `$top`, ...), reglas de cuentas | `["mensaje", ...]`. Un enlace de `$ref` inválido responde "El enlace de la relación no es válido: ...". Una opción de consulta inválida, solo el mensaje de OData (en inglés), sin detalle interno. |
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
@@ -84,7 +84,11 @@ Todas las colecciones admiten:
 | 429 | Demasiados intentos de login desde la misma IP ([05](05-seguridad.md#login)) | `["Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar."]`, con el encabezado `Retry-After` |
 | 500 | Error inesperado | JSON: `["Se produjo un error inesperado. Consulte el log de SiMaVeh."]`. El detalle queda en el log. Si el cliente cortó el pedido, no se responde nada ni se registra como error. |
 
-Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
+Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."), salvo los de formato, que explican el formato esperado ("La patente tiene que tener el formato AAA123, AA123BB o ABC1234."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
+
+**Textos recortados**: los textos del cuerpo de un POST, PUT o PATCH se recortan al recibirlos (y la patente, el código postal y el código de moneda se pasan a mayúsculas) antes de validar y guardar. Un texto con solo espacios llega vacío y, si es obligatorio, se rechaza.
+
+**Datos repetidos**: un alta o una edición que repite un dato que no se puede repetir ([02 - Dominio](02-dominio/README.md)) responde 400 con un mensaje por dato, sin guardar nada: `["Ya existe una marca con el nombre 'Peugeot'."]`. Se controla al guardar, así que vale también para las altas desde el padre y para los `$ref` que cambian el padre (una provincia que pasa a un país que ya tiene otra con su nombre). Se compara sin distinguir mayúsculas y con los datos de todos los usuarios. Una edición que no cambia el dato ni su padre no se controla: un duplicado que ya estaba en la base no impide editar lo demás. No hay índices únicos en la base.
 
 **Un solo formato**: todo error con cuerpo (400, 401 del login, 409, 429 y 500) es una lista JSON de mensajes, `["mensaje", ...]`, con `Content-Type: application/json` y las tildes sin escapar. Vale igual en las rutas OData (sin `@odata.context` ni `value`) y fuera de ellas. El contrato lo declara con el esquema `ErroresValidacion`: en el 400 de las operaciones que validan un cuerpo, asignan un `$ref` o aceptan opciones de consulta, en el 409 del borrado de una entidad y en la respuesta `default` (500). Hasta la 0.15.0, en las rutas OData el 400 llegaba como `{ "@odata.context": ..., "value": [...] }`, el de un `$ref` inválido llegaba vacío y el de una opción de consulta inválida traía el stack trace.
 
@@ -140,6 +144,8 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   | Texto no vacío (`NotEqual("")`) | `minLength: 1` |
   | Mayor que / mayor o igual que un valor | `minimum`, con `exclusiveMinimum: true` si es estricta (ídem `maximum`) |
   | Largo máximo | `maxLength` |
+  | Formato (`Matches`) | `pattern`, con el mensaje de la API en la extensión **`x-simaveh-mensaje-patron`** |
+  | Se guarda en mayúsculas (patente, código postal, código de moneda) | Extensión **`x-simaveh-mayusculas: true`** en la propiedad: el cliente valida el formato sobre el valor en mayúsculas |
   | Comparación con otra propiedad | Extensión **`x-simaveh-comparaciones`** en la propiedad |
   | Al menos una de varias propiedades | Extensión **`x-simaveh-al-menos-uno`** en el esquema de la entidad |
 
@@ -154,4 +160,4 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   - Operadores: `igual`, `distinto`, `menor`, `menorOIgual`, `mayor`, `mayorOIgual`. `nombre` es el que usa la API en el error; `mensaje`, su texto.
   - Cada esquema publica las reglas de las propiedades que declara. Las heredadas están en el esquema del tipo base (`allOf`), con las reglas del validador de ese tipo.
   - No se publican las reglas que no tienen forma en el esquema: las condicionales (`When`), los predicados (`Must`), los valores de las enumeraciones y las relaciones obligatorias (hoy desactivadas). Si se agrega una regla de esos tipos, el cliente no la conoce hasta que la API la rechaza.
-  - Un texto con solo espacios cumple `minLength: 1`, igual que en la API (ver [pendientes](pendientes.md)).
+  - Un texto con solo espacios cumple `minLength: 1`, pero la API lo recorta y lo rechaza: el cliente debería recortar antes de validar.

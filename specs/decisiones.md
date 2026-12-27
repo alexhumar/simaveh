@@ -4,6 +4,17 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-26 — Datos limpios: recorte, formatos, teléfono como texto y sin duplicados (API 0.18.0)
+
+Figuraban como pendientes ("Duplicados", "Formatos", "Teléfono como entero", "Textos con solo espacios" y "Códigos postales"): un texto con solo espacios pasaba como obligatorio, se podían repetir nombres, documentos y patentes, no se validaba ningún formato, el teléfono era un entero, y el CPA era obligatorio aunque las localidades iniciales no lo tenían.
+
+- **Recortar al recibir** (decisión del usuario): la API recorta los textos del cuerpo antes de validar y guardar, así que "   " llega vacío y se rechaza. Se descartó una regla "no solo espacios" en cada validador: guardaría igual los espacios de más, y el control de duplicados tendría que ignorarlos.
+- **No se repiten** (decisión del usuario), sin distinguir mayúsculas: los nombres de los catálogos (marcas, países, monedas, categorías de marca y tipos), los de provincias, partidos, localidades y grupos de modelo dentro de su padre, el documento (tipo y número), la patente y el número de chasis. El documento se controla entre los usuarios y entre los reparadores por separado: un reparador puede ser también usuario (supuesto del implementador, a confirmar).
+- **El control es de la API, no de la base**: lo hace `VerificadorUnicidad` al guardar, así que cubre altas, ediciones, altas desde el padre y `$ref`, y responde 400 con un mensaje que nombra el dato. No hay índices únicos: una base con duplicados no podría migrar. Por lo mismo, una edición que no toca el dato no se controla. Se compara con los datos de todos los usuarios: una patente repetida se rechaza aunque el auto sea de otro, y el mensaje solo dice que existe.
+- **Formatos** (decisión del usuario): patente argentina vieja, Mercosur o uruguaya; código postal CPA o de 4 o 5 dígitos, y **opcional** (las localidades iniciales no lo tienen); código de moneda ISO de tres letras; DNI de 7 u 8 dígitos (los demás tipos de documento, libres). La patente, el código postal y el de moneda se guardan en mayúsculas. El contrato publica los formatos como `pattern`, con el mensaje de la API.
+- **El teléfono pasa a texto** (decisión del usuario): `+` opcional, dígitos y espacios o guiones, hasta 20 caracteres. La migración convierte los números cargados.
+- **Los datos iniciales cumplen las reglas**: tenían 2 marcas repetidas con otras mayúsculas y 10 localidades repetidas en el mismo partido. Se quitan, y lo que las referencie pasa a la fila que queda (decisión del usuario, en lugar de dejarlas como excepción).
+
 ## 2026-12-26 — Algo referenciado no se borra, y el 409 dice qué lo bloquea (API 0.17.0)
 
 Figuraba como pendiente ("Borrado de entidades referenciadas"): no había regla para borrar algo que otras entidades referencian. Las relaciones 1:N usaban la regla por defecto de EF (`ClientSetNull`). Si los dependientes no estaban cargados, la base rechazaba el borrado con un 409 genérico. Si alguno estaba cargado (lazy loading), EF le ponía la referencia en nulo antes de borrar y quedaba huérfano, por ejemplo provincias sin país. Al relevarlo apareció otro caso: borrar un Usuario vinculado a una cuenta dejaba la cuenta apuntando a un Usuario inexistente, porque la cuenta está en el contexto de Identity, sin clave foránea.

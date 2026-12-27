@@ -1131,9 +1131,9 @@
         public const string Daireaux = "Daireaux";
 
         /// <summary>
-        /// Salazar Mouras 
+        /// Salazar Mouras
         /// </summary>
-        public const string SalazarMouras = "Salazar Mouras ";
+        public const string SalazarMouras = "Salazar Mouras";
 
         /// <summary>
         /// Arboledas

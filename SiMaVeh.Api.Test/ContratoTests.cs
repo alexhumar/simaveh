@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Reader;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Domain.Validators;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
 using SiMaVeh.Api.Test.Helpers;
@@ -444,6 +445,52 @@ namespace SiMaVeh.Api.Test
 
             Assert.Equal(100, descripcion.GetProperty("maxLength").GetInt32());
             Assert.True(descripcion.GetProperty("nullable").GetBoolean());
+        }
+
+        [Theory]
+        [InlineData("Automovil", "Patente", ValidadorAutomovil.PatronPatente, ValidadorAutomovil.MensajePatente)]
+        [InlineData("Localidad", "CPA", ValidadorLocalidad.PatronCPA, ValidadorLocalidad.MensajeCPA)]
+        [InlineData("Moneda", "Id", ValidadorMoneda.PatronCodigo, ValidadorMoneda.MensajeCodigo)]
+        [InlineData("Telefono", "Numero", ValidadorTelefono.PatronNumero, ValidadorTelefono.MensajeNumero)]
+        public void Contrato_Formato_EsUnPatternConSuMensaje(string tipo, string nombre, string patron, string mensaje)
+        {
+            var propiedad = Propiedad(tipo, nombre);
+
+            Assert.Equal(patron, propiedad.GetProperty("pattern").GetString());
+            Assert.Equal(mensaje, propiedad.GetProperty(ExtensionesContrato.MensajePatron).GetString());
+        }
+
+        [Theory]
+        [InlineData("Automovil", "Patente", true)]
+        [InlineData("Localidad", "CPA", true)]
+        [InlineData("Moneda", "Id", true)]
+        [InlineData("Telefono", "Numero", false)]
+        [InlineData("Marca", "Nombre", false)]
+        public void Contrato_PropiedadesQueSeGuardanEnMayusculas_EstanMarcadas(string tipo, string nombre, bool enMayusculas)
+        {
+            var marcada = Propiedad(tipo, nombre).TryGetProperty(ExtensionesContrato.Mayusculas, out var valor) && valor.GetBoolean();
+
+            Assert.Equal(enMayusculas, marcada);
+        }
+
+        [Fact]
+        public void Contrato_TelefonoEsTextoObligatorioDeHasta20Caracteres()
+        {
+            var numero = Propiedad("Telefono", "Numero");
+
+            Assert.Equal("string", numero.GetProperty("type").GetString());
+            Assert.Equal(20, numero.GetProperty("maxLength").GetInt32());
+            Assert.Equal(1, numero.GetProperty("minLength").GetInt32());
+            Assert.False(numero.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_FormatoQueDependeDeOtraEntidad_NoSePublica()
+        {
+            //El formato del DNI depende del tipo de documento (regla condicional): solo lo controla la API.
+            Assert.False(Propiedad("Persona", "NumeroDocumento").TryGetProperty("pattern", out _));
+            //El codigo postal es opcional.
+            Assert.True(Propiedad("Localidad", "CPA").GetProperty("nullable").GetBoolean());
         }
 
         [Fact]

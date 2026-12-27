@@ -137,7 +137,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(3343, LocalidadSanJuan.LaLegua),
                 datosEntidadBuilder.Build(3344, LocalidadSanJuan.VillaMarini),
                 datosEntidadBuilder.Build(3345, LocalidadSanJuan.ColoniaRichetYZapata),
-                datosEntidadBuilder.Build(3346, LocalidadSanJuan.ColoniaGutierrez)
             ]);
             localidades.Add(partidoFixtureGetter.FindByNombre(PartidoSanJuan.Sarmiento).Id,
             [
