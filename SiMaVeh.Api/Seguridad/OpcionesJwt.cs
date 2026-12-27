@@ -33,8 +33,14 @@ namespace SiMaVeh.Api.Seguridad
         public string Clave { get; set; }
 
         /// <summary>
-        /// Duracion del token, en minutos.
+        /// Duracion del token de acceso, en minutos. Al vencer, el cliente lo renueva con el token de refresco.
         /// </summary>
-        public int MinutosExpiracion { get; set; } = 480;
+        public int MinutosExpiracion { get; set; } = 30;
+
+        /// <summary>
+        /// Duracion del token de refresco, en dias: la sesion se cierra si pasa ese tiempo sin usarse (cada refresco emite
+        /// uno nuevo con el plazo completo).
+        /// </summary>
+        public int DiasRefresco { get; set; } = 7;
     }
 }

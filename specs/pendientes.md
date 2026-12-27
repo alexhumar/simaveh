@@ -13,7 +13,6 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 ## Seguridad y operación
 
 - **Ampliar los datos iniciales en bases con datos propios**: los datos iniciales usan Ids fijos. Si ya hay registros cargados por la API en una de esas tablas, una migración que agregue datos puede chocar con sus Ids y la API no arrancaría. Antes de publicar una ampliación, hay que revisar los Ids usados en las bases existentes. Vale también para actualizar a la 0.13.0.
-- **Sin refresh token**: al vencer el token (8 h) hay que volver a iniciar sesión.
 - **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
 - **Rutas de log**: las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
 - **Ambiente productivo**: sin definir hosting, CORS ni certificados. Tampoco cómo obtener la IP real del cliente detrás de un proxy (encabezados reenviados): sin eso, el límite de intentos de login sería común a todos los clientes.

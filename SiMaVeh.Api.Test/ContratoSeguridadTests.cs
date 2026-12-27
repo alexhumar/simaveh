@@ -61,6 +61,9 @@ namespace SiMaVeh.Api.Test
         {
             Assert.False(RequiereBearer(Operacion("/auth/login", HttpMethod.Post)));
             Assert.False(RequiereBearer(Operacion("/version", HttpMethod.Get)));
+            //Se usan con el token de acceso ya vencido.
+            Assert.False(RequiereBearer(Operacion("/auth/refrescar", HttpMethod.Post)));
+            Assert.False(RequiereBearer(Operacion("/auth/cerrar-sesion", HttpMethod.Post)));
         }
 
         [Fact]
@@ -135,6 +138,19 @@ namespace SiMaVeh.Api.Test
             Assert.Equal(["bloqueada", "debeCambiarPassword", "email", "id", "roles", "usuario", "usuarioId"], cuenta.Properties.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.Equal(["Administrador", "Usuario"], cuenta.Properties["roles"].Items.Enum.Select(s => s.GetValue<string>()));
             Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(Operacion("/auth/login", HttpMethod.Post).Responses["200"].Content["application/json"].Schema));
+        }
+
+        [Fact]
+        public void RespuestaLogin_IncluyeElTokenDeRefresco_YRefrescarLaDevuelve()
+        {
+            var respuesta = Documento.Components.Schemas["RespuestaLogin"];
+            var refrescar = Operacion("/auth/refrescar", HttpMethod.Post);
+
+            Assert.Equal(["cuenta", "expiraEn", "token", "tokenRefresco", "tokenRefrescoExpiraEn"], respuesta.Required.OrderBy(k => k, StringComparer.Ordinal));
+            Assert.Equal("SolicitudRefresco", ContratoFixture.IdReferencia(refrescar.RequestBody.Content["application/json"].Schema));
+            Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(refrescar.Responses["200"].Content["application/json"].Schema));
+            Assert.Contains("401", refrescar.Responses.Keys);
+            Assert.Equal(["204"], Operacion("/auth/cerrar-sesion", HttpMethod.Post).Responses.Keys);
         }
 
         [Fact]

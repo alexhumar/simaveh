@@ -9,7 +9,7 @@
 | Contexto | Contenido | Historial de migraciones |
 | --- | --- | --- |
 | Dominio (`SiMaVehContext`) | Las tablas de las entidades, las tablas intermedias de relaciones N:M y los datos iniciales | `__EFMigrationsHistory` |
-| Identidad (`SiMaVehIdentidadContext`) | Cuentas, roles, claims y tokens de ASP.NET Identity | `__EFMigrationsHistoryIdentidad` |
+| Identidad (`SiMaVehIdentidadContext`) | Cuentas, roles, claims y tokens de ASP.NET Identity, y los tokens de refresco (`SesionesRefresco`, desde la 0.21.0: solo hashes) | `__EFMigrationsHistoryIdentidad` |
 
 - Herencia **tabla por tipo**: `Vehiculos` + `Automoviles`, `Personas` + `Usuarios` / `Reparadores`, `Recambios` + `Repuestos` / `Kits`, `TargetsMantenimiento` + `Piezas` / `Aceites` / `Fluidos`.
 - Relaciones N:M con tabla intermedia propia: `MarcaCategoriaMarca`, `KitRepuesto`, `ModeloVehiculoAceite`, `ModeloVehiculoFuenteEnergia`, `ModeloVehiculoPresionNeumatico`, `ModeloVehiculoRepuesto`, `ReparadorEntidadReparadora`.
@@ -47,7 +47,8 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | `ConnectionStrings:DefaultConnection` | Cadena de conexión a la base. En desarrollo, `appsettings.Development.json` trae la completa del contenedor de Docker (`simaveh-usr` / `simaveh`). `appsettings.json` trae una sin contraseña. **Fuera de desarrollo, la contraseña es secreta.** | Desarrollo: `appsettings.Development.json` (user-secrets o variables de entorno tienen prioridad). Otros ambientes: variable de entorno `ConnectionStrings__DefaultConnection` (las user-secrets solo se cargan en desarrollo). |
 | `Jwt:Clave` | Clave de firma de tokens, ≥ 32 caracteres. **Secreta.** | Variable de entorno `Jwt__Clave`. En desarrollo, también user-secrets; si falta, se genera una efímera. |
 | `Jwt:Emisor`, `Jwt:Audiencia` | Por defecto `SiMaVeh` | Opcional |
-| `Jwt:MinutosExpiracion` | Por defecto 480 | Opcional |
+| `Jwt:MinutosExpiracion` | Vigencia del token de acceso, en minutos. Por defecto 30 (hasta la 0.20.0, 480). Mayor que cero. | Opcional |
+| `Jwt:DiasRefresco` | Vigencia del token de refresco sin uso, en días. Por defecto 7. Mayor que cero. | Opcional |
 | `AdministradorInicial:Usuario` / `:Password` | Por defecto `admin` / `admin` | Opcional |
 | `LimiteLogin:Intentos` / `:VentanaSegundos` | Intentos de login por IP en cada ventana. Por defecto 10 por cada 60 segundos ([05](05-seguridad.md#login)) | Opcional |
 | `AvisosMantenimiento:KilometrosAnticipacion` / `:DiasAnticipacion` | Cuándo un mantenimiento pasa a estar "Próximo": faltan a lo sumo estos kilómetros o estos días. Por defecto 1000 y 30; no pueden ser negativos (si lo son, la API no arranca) ([02](02-dominio/mantenimiento.md#próximos-mantenimientos)) | Opcional |

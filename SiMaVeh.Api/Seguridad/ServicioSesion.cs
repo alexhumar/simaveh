@@ -18,7 +18,8 @@ namespace SiMaVeh.Api.Seguridad
         IGeneradorToken generadorToken,
         IServicioCuentas servicioCuentas,
         ICuentaActual cuentaActual,
-        IValidadorSesion validadorSesion) : IServicioSesion
+        IValidadorSesion validadorSesion,
+        IServicioRefresco servicioRefresco) : IServicioSesion
     {
         /// <inheritdoc/>
         public async Task<ResultadoOperacion<RespuestaLogin>> IniciarAsync(SolicitudLogin solicitud)
@@ -76,11 +77,32 @@ namespace SiMaVeh.Api.Seguridad
             return ResultadoOperacion<RespuestaLogin>.Exitosa(await RespuestaAsync(cuenta));
         }
 
-        private async Task<RespuestaLogin> RespuestaAsync(Cuenta cuenta)
+        /// <inheritdoc/>
+        public async Task<ResultadoOperacion<RespuestaLogin>> RefrescarAsync(SolicitudRefresco solicitud)
+        {
+            var canje = await servicioRefresco.CanjearAsync(solicitud?.TokenRefresco);
+            if (!canje.EsExitosa)
+            {
+                return canje.Estado == EstadoOperacion.Invalida
+                    ? ResultadoOperacion<RespuestaLogin>.Invalida(canje.Errores)
+                    : ResultadoOperacion<RespuestaLogin>.NoAutenticada(MensajesSeguridad.SesionVencida);
+            }
+
+            return ResultadoOperacion<RespuestaLogin>.Exitosa(await RespuestaAsync(canje.Valor.Cuenta, canje.Valor.TokenRefresco));
+        }
+
+        /// <inheritdoc/>
+        public Task CerrarSesionAsync(SolicitudRefresco solicitud) => servicioRefresco.RevocarAsync(solicitud?.TokenRefresco);
+
+        /// <summary>
+        /// Tokens de acceso y de refresco: el de refresco, de una sesion nueva si no viene de un canje.
+        /// </summary>
+        private async Task<RespuestaLogin> RespuestaAsync(Cuenta cuenta, TokenEmitido refresco = null)
         {
             var token = generadorToken.Generar(cuenta, await userManager.GetRolesAsync(cuenta));
+            refresco ??= await servicioRefresco.EmitirAsync(cuenta);
 
-            return new RespuestaLogin(token.Token, token.ExpiraEn, await servicioCuentas.ADtoAsync(cuenta));
+            return new RespuestaLogin(token.Token, token.ExpiraEn, refresco.Token, refresco.ExpiraEn, await servicioCuentas.ADtoAsync(cuenta));
         }
 
         private async Task<Cuenta> BuscarCuentaActualAsync() =>
