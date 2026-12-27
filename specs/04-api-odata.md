@@ -29,7 +29,7 @@ Las 33 entidades exponen las mismas operaciones. Las respuestas son JSON OData (
 | Crear desde el padre | `POST /simaveh/Automoviles(5)/ServiciosReparadores` + JSON | 201 con el hijo ya vinculado; 404 si el padre no existe o es ajeno. Solo para los tres casos de la [matriz](06-roles-y-propiedad.md#matriz-de-operaciones). |
 | Reemplazar | `PUT /simaveh/Marcas(1)` + JSON completo | 204; 400 si no valida, si el cuerpo trae relaciones o si el Id del cuerpo no coincide con el de la URL; 404 si no existe |
 | Modificar | `PATCH /simaveh/Marcas(1)` + JSON parcial | 204 (solo cambia las propiedades enviadas); 400 si la entidad resultante no valida, si el cuerpo trae relaciones o si cambia el `Id` ("El Id no se puede modificar."), sin guardar nada; 404 |
-| Borrar | `DELETE /simaveh/Marcas(1)` | 204; 404 si no existe |
+| Borrar | `DELETE /simaveh/Marcas(1)` | 204; 404 si no existe; 409 si otras entidades lo referencian ([08](08-persistencia-y-operacion.md#borrado)) |
 
 Claves:
 
@@ -79,14 +79,14 @@ Todas las colecciones admiten:
 | 401 | Sin token, token vencido o inválido, sesión invalidada | Vacío. En el login, la lista con "Usuario o contraseña incorrectos." |
 | 403 | El rol de la cuenta no puede hacer esa operación | Vacío |
 | 404 | No existe, o es ajeno a la cuenta | Vacío |
-| 409 | La base rechaza el cambio por una clave foránea: por ejemplo, borrar una Marca que tiene grupos de modelo | `["El registro está relacionado con otros datos: primero hay que quitar o reasignar esas relaciones."]` |
+| 409 | Borrar algo que otras entidades referencian: por ejemplo, una Marca que tiene grupos de modelo ([08](08-persistencia-y-operacion.md#borrado)) | `["No se puede borrar porque está relacionado con: grupos de modelo. Primero hay que quitar o reasignar esas relaciones."]`. Si lo rechaza la base (un caso que la verificación previa no vio), `["El registro está relacionado con otros datos: primero hay que quitar o reasignar esas relaciones."]` |
 | 501 | Operación `$ref` no soportada para esa navegación | Vacío |
 | 429 | Demasiados intentos de login desde la misma IP ([05](05-seguridad.md#login)) | `["Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar."]`, con el encabezado `Retry-After` |
 | 500 | Error inesperado | JSON: `["Se produjo un error inesperado. Consulte el log de SiMaVeh."]`. El detalle queda en el log. Si el cliente cortó el pedido, no se responde nada ni se registra como error. |
 
 Los mensajes de validación de entidades son los de FluentValidation, con el nombre de la propiedad (ej. "'Nombre' no debería estar vacío."). Los de seguridad y cuentas están en español y se listan en [05](05-seguridad.md) y [07](07-cuentas.md).
 
-**Un solo formato**: todo error con cuerpo (400, 401 del login, 409, 429 y 500) es una lista JSON de mensajes, `["mensaje", ...]`, con `Content-Type: application/json` y las tildes sin escapar. Vale igual en las rutas OData (sin `@odata.context` ni `value`) y fuera de ellas. El contrato lo declara con el esquema `ErroresValidacion`: en el 400 de las operaciones que validan un cuerpo, asignan un `$ref` o aceptan opciones de consulta, y en la respuesta `default` (409 y 500). Hasta la 0.15.0, en las rutas OData el 400 llegaba como `{ "@odata.context": ..., "value": [...] }`, el de un `$ref` inválido llegaba vacío y el de una opción de consulta inválida traía el stack trace.
+**Un solo formato**: todo error con cuerpo (400, 401 del login, 409, 429 y 500) es una lista JSON de mensajes, `["mensaje", ...]`, con `Content-Type: application/json` y las tildes sin escapar. Vale igual en las rutas OData (sin `@odata.context` ni `value`) y fuera de ellas. El contrato lo declara con el esquema `ErroresValidacion`: en el 400 de las operaciones que validan un cuerpo, asignan un `$ref` o aceptan opciones de consulta, en el 409 del borrado de una entidad y en la respuesta `default` (500). Hasta la 0.15.0, en las rutas OData el 400 llegaba como `{ "@odata.context": ..., "value": [...] }`, el de un `$ref` inválido llegaba vacío y el de una opción de consulta inválida traía el stack trace.
 
 ## Próximos mantenimientos
 
@@ -126,7 +126,7 @@ Los mensajes de validación de entidades son los de FluentValidation, con el nom
   ```
 
 - Las altas desde el padre aparecen como `POST /Padre({key})/Navegacion`.
-- **Errores**: el 400 se declara con el esquema `ErroresValidacion` (`string[]`) en las operaciones que validan un cuerpo (POST, PUT, PATCH y altas desde el padre), en las que asignan un `$ref` (POST y PUT) y en las que aceptan opciones de consulta. La respuesta `default` (409, 500) usa el mismo esquema, en lugar del error de OData que propone la conversión, que la API no responde ([Errores](#errores)).
+- **Errores**: el 400 se declara con el esquema `ErroresValidacion` (`string[]`) en las operaciones que validan un cuerpo (POST, PUT, PATCH y altas desde el padre), en las que asignan un `$ref` (POST y PUT) y en las que aceptan opciones de consulta. El DELETE de una entidad declara el 409 con el mismo esquema. La respuesta `default` (500) también lo usa, en lugar del error de OData que propone la conversión, que la API no responde ([Errores](#errores)).
 - Las rutas de `/auth` y `/mantenimientos-proximos` están descritas a mano en el generador (no son OData).
 - Exclusiones intencionales:
   - La forma duplicada con la clave como segmento (`/Provincias/{key}`).

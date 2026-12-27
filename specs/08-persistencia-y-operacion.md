@@ -22,7 +22,11 @@
 ### Borrado
 
 - Las relaciones son opcionales (claves foráneas que aceptan nulos). Las tablas intermedias y las de los tipos concretos se borran en cascada con su entidad.
-- **Sin definir**: qué pasa al borrar una entidad referenciada por otras (por ejemplo, una Marca con grupos de modelo). Depende de si EF tiene cargados los dependientes: puede quedar la referencia en nulo o fallar por la clave foránea, que responde 409 con un mensaje que lo explica ([04](04-api-odata.md#errores)). No hay regla de negocio explícita. Ver [pendientes](pendientes.md).
+- **Algo referenciado no se borra** (decisión del 2026-12-26, ver [decisiones](decisiones.md)). Si otras entidades lo referencian por una relación 1:N (una Marca con grupos de modelo, un Automóvil con servicios, un País con provincias), el borrado responde **409** y dice qué lo bloquea: "No se puede borrar porque está relacionado con: grupos de modelo, neumáticos. Primero hay que quitar o reasignar esas relaciones.". No se borra nada en cascada ni queda ninguna referencia en nulo.
+  - Cuentan también los datos de otros usuarios, aunque la cuenta no los vea. El mensaje nombra solo el tipo.
+  - Un Usuario vinculado a una cuenta tampoco se borra ("cuentas").
+  - Los vínculos N:M (las categorías de una marca, los repuestos de un kit, las recomendaciones de un modelo) no impiden borrar: se quitan solos.
+- La API lo verifica antes de borrar (`VerificadorBorrado`, a partir de las relaciones del modelo de EF). Si un alta simultánea se le escapa, lo rechaza la base: las claves foráneas son `NO ACTION` y EF no les pone nulo a los dependientes que tenga cargados (`ConvencionBorradoRestringido`). En ese caso el 409 tiene el mensaje genérico "El registro está relacionado con otros datos: ...".
 
 ## Arranque
 

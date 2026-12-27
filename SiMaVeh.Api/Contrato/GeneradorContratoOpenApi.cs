@@ -216,7 +216,7 @@ namespace SiMaVeh.Api.Contrato
             "- Las claves de texto (por ejemplo Monedas) se escriben entre comillas simples: `Monedas('ARS')`.\n" +
             "- Las operaciones `$ref` reciben en el cuerpo `{\"@odata.id\": \"<url de la entidad relacionada>\"}` y responden 501 si la navegacion no admite referencias en ese recurso.\n" +
             "- Los errores con cuerpo responden una lista JSON de mensajes (`[\"mensaje\", ...]`, esquema `ErroresValidacion`): " +
-            "400 por validacion, cuerpo mal formado, enlace de `$ref` invalido u opcion de consulta invalida; 409 si el registro esta relacionado con otros datos; 500 si es inesperado. " +
+            "400 por validacion, cuerpo mal formado, enlace de `$ref` invalido u opcion de consulta invalida; 409 si se borra un registro relacionado con otros datos (el mensaje dice cuales); 500 si es inesperado. " +
             "Los esquemas publican las reglas de los validadores: " +
             "obligatoriedad (no nullable, minLength), minimos, maximos y largos, y las reglas entre campos en `x-simaveh-comparaciones` " +
             "(en la propiedad) y `x-simaveh-al-menos-uno` (en la entidad).\n" +
@@ -535,6 +535,14 @@ namespace SiMaVeh.Api.Contrato
             if (errores.Count > 0)
             {
                 operacion.Responses["400"] = Json(string.Join(" ", errores), RefEsquema(EsquemaErroresValidacion));
+            }
+
+            //Borrar algo referenciado por otras entidades se rechaza, diciendo que lo bloquea.
+            var borraEntidad = registrada.Metodo == HttpMethod.Delete && ruta.Tipo == TipoRuta.Recurso && ruta.ConClave && ruta.Sufijo == null
+                && ruta.Navegacion == null && ruta.Propiedad == null && !ruta.NavegacionParametrica;
+            if (borraEntidad)
+            {
+                operacion.Responses["409"] = Json("Esta relacionado con otros datos (el mensaje dice cuales): hay que quitarlos o reasignarlos antes.", RefEsquema(EsquemaErroresValidacion));
             }
 
             if (ruta.ConClave && !operacion.Responses.ContainsKey("404"))

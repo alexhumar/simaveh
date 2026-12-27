@@ -39,5 +39,10 @@ namespace SiMaVeh.Api.Controllers.Parametrization.Interfaces
         /// Validacion de la entidad resultante de un PATCH.
         /// </summary>
         IValidadorEntidades ValidadorEntidades { get; }
+
+        /// <summary>
+        /// VerificadorBorrado
+        /// </summary>
+        IVerificadorBorrado VerificadorBorrado { get; }
     }
 }

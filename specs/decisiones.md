@@ -4,6 +4,14 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-26 — Algo referenciado no se borra, y el 409 dice qué lo bloquea (API 0.17.0)
+
+Figuraba como pendiente ("Borrado de entidades referenciadas"): no había regla para borrar algo que otras entidades referencian. Las relaciones 1:N usaban la regla por defecto de EF (`ClientSetNull`). Si los dependientes no estaban cargados, la base rechazaba el borrado con un 409 genérico. Si alguno estaba cargado (lazy loading), EF le ponía la referencia en nulo antes de borrar y quedaba huérfano, por ejemplo provincias sin país. Al relevarlo apareció otro caso: borrar un Usuario vinculado a una cuenta dejaba la cuenta apuntando a un Usuario inexistente, porque la cuenta está en el contexto de Identity, sin clave foránea.
+
+- **Rechazar siempre** (decisión del usuario): ni cascada ni nulos en las relaciones 1:N. Para borrar hay que quitar o reasignar antes lo relacionado. Se descartó la cascada en los datos propios (borrar un automóvil con todo su historial) y en los catálogos (un país con sus provincias, partidos y localidades): se pierden datos con un solo clic. Los vínculos N:M se siguen quitando solos, porque no dejan huérfanos.
+- **El 409 dice qué lo bloquea** (decisión del usuario): "No se puede borrar porque está relacionado con: grupos de modelo, neumáticos. ...". La API lo verifica antes de borrar, a partir de las relaciones del modelo de EF. Así el resultado no depende de lo que esté cargado y se puede probar sin la base real. Cuentan también los datos de otros usuarios (solo se nombra el tipo).
+- **Respaldo en EF y en la base**: las relaciones 1:N pasan a `ClientNoAction` (EF no les pone nulo a los dependientes cargados) y las claves foráneas siguen en `NO ACTION`. El esquema no cambia y no hace falta migración.
+
 ## 2026-12-20 — Un solo formato de error: la lista de mensajes (API 0.16.0)
 
 Figuraba como pendiente ("Formato del 400"): el contrato declaraba el 400 como `string[]`, pero en las rutas OData el formateador de OData lo envolvía en `{ "@odata.context": ..., "value": [...] }`. Fuera de OData (`/auth`), el 409 y el 500 ya eran la lista simple, así que el front aceptaba las dos formas. Al relevarlo aparecieron dos casos más: el 400 de un enlace de `$ref` inválido llegaba sin cuerpo, y el de una opción de consulta inválida (`$filter`, `$top`) llegaba como error de OData con el tipo de excepción y el **stack trace**, también en producción.

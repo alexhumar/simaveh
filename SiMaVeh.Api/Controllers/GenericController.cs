@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Deltas;
 using Microsoft.AspNetCore.OData.Formatter;
 using Microsoft.AspNetCore.OData.Query;
@@ -6,6 +7,7 @@ using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Controllers.Parametrization.Interfaces;
+using SiMaVeh.Api.ErrorManagement;
 using SiMaVeh.Api.ErrorManagement.Interfaces;
 using SiMaVeh.Api.Model.Interfaces;
 using SiMaVeh.Api.Utils.Interfaces;
@@ -64,6 +66,11 @@ namespace SiMaVeh.Api.Controllers
         /// validadorEntidades
         /// </summary>
         protected readonly IValidadorEntidades validadorEntidades = parameters.ValidadorEntidades;
+
+        /// <summary>
+        /// verificadorBorrado
+        /// </summary>
+        protected readonly IVerificadorBorrado verificadorBorrado = parameters.VerificadorBorrado;
 
         /// <summary>
         /// Respuesta de una operacion de $ref. Un 400 de los ayudantes de relaciones siempre es un enlace invalido
@@ -259,6 +266,14 @@ namespace SiMaVeh.Api.Controllers
             if (entity == null)
             {
                 return NotFound();
+            }
+
+            //Algo referenciado no se borra: se responde que lo bloquea (decision del 2026-12-26).
+            var relaciones = await verificadorBorrado.RelacionesQueImpidenBorrarAsync(entity);
+            if (relaciones.Count > 0)
+            {
+                //La lista se escribe sin pasar por el formateador de OData, que la envolveria en { "value": [...] }.
+                return new ResultadoErrores(StatusCodes.Status409Conflict, [string.Format(MensajesApi.BorradoConRelaciones, NombresEntidades.Listar(relaciones))]);
             }
 
             await repository.RemoveAsync(entity);
