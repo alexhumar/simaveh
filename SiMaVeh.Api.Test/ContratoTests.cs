@@ -263,6 +263,16 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_ElBorradoDeUnaEntidadDeclaraEl409ConLaListaDeMensajes()
+        {
+            var borrar = Operacion($"{Prefijo}/Marcas({{Id}})", HttpMethod.Delete);
+            var quitarRef = Operacion($"{Prefijo}/Marcas({{Id}})/{{navigationProperty}}({{IdRelacionado}})/$ref", HttpMethod.Delete);
+
+            Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(borrar.Responses["409"].Content["application/json"].Schema));
+            Assert.DoesNotContain("409", quitarRef.Responses.Keys);
+        }
+
+        [Fact]
         public void Contrato_LaRespuestaDeErrorPorDefectoEsLaListaDeMensajes()
         {
             //El error de OData ({ "error": { ... } }) no lo responde la API: 409 y 500 son la lista de mensajes.

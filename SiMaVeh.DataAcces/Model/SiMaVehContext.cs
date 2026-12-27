@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SiMaVeh.DataAccess.DataSeed;
 using SiMaVeh.DataAccess.Model.ConfiguradoresContext.Interfaces;
+using SiMaVeh.DataAccess.Model.Convenciones;
 using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
 using System.Threading;
@@ -35,6 +36,12 @@ namespace SiMaVeh.DataAccess.Model
         /// Usuario cuyos datos se ven (o <see cref="SinUsuario"/>). Lo leen los filtros globales de propiedad.
         /// </summary>
         public long AlcanceUsuarioId => alcanceDatos.UsuarioId ?? SinUsuario;
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            //Borrar algo referenciado nunca deja huerfanos: ver ConvencionBorradoRestringido.
+            configurationBuilder.Conventions.Add(_ => new ConvencionBorradoRestringido());
+        }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
