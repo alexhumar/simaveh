@@ -21,8 +21,20 @@ namespace SiMaVeh.Api.Seguridad.Interfaces
         Task<ResultadoOperacion<CuentaDto>> CuentaActualAsync();
 
         /// <summary>
-        /// Cambia la contrasena propia. Como el cambio invalida los tokens vigentes, devuelve uno nuevo.
+        /// Cambia la contrasena propia. Como el cambio invalida los tokens vigentes (de acceso y de refresco), devuelve
+        /// una sesion nueva.
         /// </summary>
         Task<ResultadoOperacion<RespuestaLogin>> CambiarPasswordAsync(SolicitudCambioPassword solicitud);
+
+        /// <summary>
+        /// Renueva la sesion con el token de refresco: devuelve un token de acceso y uno de refresco nuevos (el presentado
+        /// deja de valer). Si no vale, NoAutenticada.
+        /// </summary>
+        Task<ResultadoOperacion<RespuestaLogin>> RefrescarAsync(SolicitudRefresco solicitud);
+
+        /// <summary>
+        /// Cierra la sesion del token de refresco. Siempre se completa: un token desconocido o ya revocado no cambia nada.
+        /// </summary>
+        Task CerrarSesionAsync(SolicitudRefresco solicitud);
     }
 }

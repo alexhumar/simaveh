@@ -138,7 +138,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
 - **Roles**: `Administrador` y `Usuario` (`Api/Constants/Roles`). Al iniciar, `InicializadorIdentidad` (lo invoca `InicializadorBaseDatos`) crea los roles y, si no hay ningún administrador, la cuenta **`admin` / `admin`**. Esa cuenta se crea sin pasar por la política de contraseñas, queda con `DebeCambiarPassword` y deja un warning en el log mientras conserve esa contraseña. Se puede cambiar con `AdministradorInicial:Usuario/Password`.
 - **Política de contraseñas** para el resto de las cuentas: al menos 8 caracteres, con un número y una minúscula. Bloqueo de 5 minutos tras 5 intentos fallidos. Los mensajes de Identity están en español (`DescriptorErroresIdentidad`).
 - **Límite de intentos de login por IP**: rate limiter de ASP.NET Core con la política `PoliticaLimiteLogin` (`IRateLimiterPolicy`, ventana fija), aplicada con `[EnableRateLimiting]` solo en `AuthController.Login`. Opciones en `LimiteLogin:Intentos` / `:VentanaSegundos` (`OpcionesLimiteLogin`, 10 por 60 s), validadas al iniciar (`ValidadorOpcionesLimiteLogin`). Al superarlo, 429 con `Retry-After`. `UseRateLimiter` va después de `UseRouting`.
-- **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email`, `role` y `sello` (el security stamp de la cuenta), más `usuario_id` cuando la cuenta está vinculada (nombres en `Constants/ClaimsSeguridad`). Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (480) y `Jwt:Clave` (`OpcionesJwt`):
+- **JWT**: `POST /auth/login` emite el token (`GeneradorToken`). El token lleva los claims `sub`, `name`, `email`, `role` y `sello` (el security stamp de la cuenta), más `usuario_id` cuando la cuenta está vinculada (nombres en `Constants/ClaimsSeguridad`). Configuración en `Jwt:Emisor`, `Jwt:Audiencia`, `Jwt:MinutosExpiracion` (30, el token de acceso), `Jwt:DiasRefresco` (7, el de refresco) y `Jwt:Clave` (`OpcionesJwt`):
   - `Jwt:Clave` es secreta y tiene que tener al menos 32 caracteres: fuera de desarrollo va en una variable de entorno (`Jwt__Clave`), nunca en `appsettings`. En desarrollo se puede usar user-secrets (`dotnet user-secrets set Jwt:Clave "<clave>" --project SiMaVeh.Api`).
   - `ValidadorOpcionesJwt` la valida **al iniciar** (`ValidateOnStart`): sin clave, o con una clave corta, la API no arranca. En Development, si falta, `ConfiguradorOpcionesJwt` genera una efímera (los tokens dejan de valer al reiniciar).
   - La validación del token la configura `ConfiguradorJwtBearer`, con la clave de `IProveedorClaveFirma`, la misma que usa el generador.
@@ -146,18 +146,19 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
   - Después de validar firma y vencimiento, `EventosJwtBearer` consulta `IValidadorSesion`, que compara el `sello` del token con el security stamp de la cuenta. El stamp vigente queda en `IMemoryCache` unos 30 segundos.
   - Si la cuenta se borró, se bloqueó, cambió de rol o de persona vinculada, o le cambiaron la contraseña, el stamp cambió y el token deja de valer **al instante**: `ServicioCuentas` y `ServicioSesion` invalidan la caché. Cambiar solo el email no corta la sesión.
   - `POST /auth/cambiar-password` responde 200 con un **token nuevo** (`RespuestaLogin`), porque el cambio invalida el anterior.
-- **Servicios**: la lógica está en `IServicioSesion` (login, cuenta actual, cambio de contraseña) e `IServicioCuentas` (administración y sus reglas), que devuelven `ResultadoOperacion` / `ResultadoOperacion<T>` (`Utils/`).
+- **Refresh token rotativo**: `IServicioRefresco` (`Seguridad/ServicioRefresco`) emite, canjea y revoca los tokens de refresco. Guarda solo el hash SHA-256 en `SiMaVehIdentidadContext.SesionesRefresco` (`SesionRefresco`: cuenta, `Familia` = la cadena de una sesión, sello de la cuenta, vencimiento, reemplazo y revocación). Canjear marca `ReemplazadaEn` (token de concurrencia: de dos canjes simultáneos prospera uno) y emite el siguiente de la familia con el plazo completo. Reusar uno ya canjeado revoca la familia, salvo dentro de `GraciaReuso` (30 s). Si cambió el security stamp, la cuenta está bloqueada o no existe, también revoca. Las horas se truncan a microsegundos (la precisión de PostgreSQL) para que el token de concurrencia compare igual. Los tests usan un `TimeProvider` propio (`RefrescoTests`).
+- **Servicios**: la lógica está en `IServicioSesion` (login, refresco, cierre de sesión, cuenta actual, cambio de contraseña) e `IServicioCuentas` (administración y sus reglas), que devuelven `ResultadoOperacion` / `ResultadoOperacion<T>` (`Utils/`).
   - Los controllers (`AuthController`, `CuentasController`) heredan de `ControllerConResultados` y solo traducen ese resultado a HTTP.
   - `ICuentaActual` da la cuenta del pedido según los claims.
   - Modificar una cuenta (datos, roles y stamp) es **atómico**: va en una transacción del `SiMaVehIdentidadContext`, envuelta en `CreateExecutionStrategy().ExecuteAsync`, como exige `EnableRetryOnFailure`.
 - **Registro**: `Extensions/ServiceCollectionSeguridadExtension.AgregarSeguridad` (Identity, JWT, opciones, servicios) y `Extensions/MvcOptionsSeguridadExtension.AgregarFiltrosSeguridad`. Los servicios de seguridad se registran ahí explícitamente, en un solo lugar que comparten `Program` y el host de tests.
 - **Endpoints** (fuera del prefijo OData; rutas en `UriConstants.Auth*`, mensajes en `Constants/MensajesSeguridad`):
-  - `POST /auth/login` (anónimo), `GET /auth/me` y `POST /auth/cambiar-password`.
+  - `POST /auth/login`, `POST /auth/refrescar` y `POST /auth/cerrar-sesion` (anónimos), `GET /auth/me` y `POST /auth/cambiar-password`.
   - `/auth/cuentas` (solo Administrador): listar, crear, modificar (rol, bloqueo, email, Usuario vinculado), restablecer contraseña y borrar. No permite borrar la cuenta propia ni dejar el sistema sin administradores activos.
   - Los errores se devuelven como lista de mensajes (400), igual que la validación de entidades.
 - **Autorización**:
   - La política por defecto (fallback) exige una cuenta autenticada en todo, `$metadata` incluido.
-  - Solo son anónimos (`[AllowAnonymous]`) el login, `/version` y el contrato (`/openapi.*`, Swagger UI).
+  - Solo son anónimos (`[AllowAnonymous]`) el login, el refresco y el cierre de sesión, `/version` y el contrato (`/openapi.*`, Swagger UI).
   - La **matriz de acceso** está en `Seguridad/PoliticaAccesoEntidades` y distingue la operación (`OperacionEntidad`): **Alta** (POST /Set), **AltaDesdePadre** (POST /Padre(k)/Navegacion), **Modificacion** (PUT/PATCH y cualquier `$ref`) y **Baja** (DELETE). Lectura: cualquier cuenta. La tabla completa está en el comentario de la clase. En resumen, el rol Usuario:
     - crea `Automoviles`;
     - crea desde el padre `Automoviles(k)/ServiciosReparadores`, `ServiciosReparadores(k)/Mantenimientos` y `Usuarios(k)/Telefonos`;
@@ -196,6 +197,7 @@ Los skills del repositorio viven en `.agents/skills/<nombre>/SKILL.md`, comparti
   - Clases de test:
     - `SeguridadTests`: autenticación, opciones, matriz por operación y filtro.
     - `SesionTests`: security stamp y modificación atómica.
+    - `RefrescoTests`: refresh token rotativo (con un `TimeProvider` de prueba).
     - `PropiedadTests`: cada Usuario ve y escribe solo lo suyo, de punta a punta por HTTP.
     - `CuentasTests`: incluye el vínculo obligatorio.
     - `LimiteLoginTests`: límite de intentos de login por IP.

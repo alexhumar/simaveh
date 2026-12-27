@@ -27,6 +27,11 @@ namespace SiMaVeh.Api.Seguridad
                 errores.Add($"'{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.MinutosExpiracion)}' debe ser mayor que cero.");
             }
 
+            if (opciones.DiasRefresco <= 0)
+            {
+                errores.Add($"'{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.DiasRefresco)}' debe ser mayor que cero.");
+            }
+
             if (string.IsNullOrWhiteSpace(opciones.Emisor) || string.IsNullOrWhiteSpace(opciones.Audiencia))
             {
                 errores.Add($"'{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Emisor)}' y '{OpcionesJwt.Seccion}:{nameof(OpcionesJwt.Audiencia)}' son obligatorios.");

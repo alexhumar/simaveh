@@ -4,6 +4,17 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-27 — Refresh token rotativo y token de acceso de 30 minutos (API 0.21.0)
+
+Figuraba como pendiente ("Sin refresh token"): el token duraba 8 horas y al vencer había que iniciar sesión de nuevo. Acortarlo sin un refresco obligaba a loguearse a cada rato; alargarlo dejaba un token robado útil por más tiempo.
+
+- **Refresh token rotativo** (decisión del usuario): el token de acceso pasa a durar **30 minutos** y la sesión se renueva con un token de refresco de **7 días**, que se canjea una sola vez. El front lo renueva solo.
+- **Los 7 días cuentan desde el último uso** (supuesto del implementador, a confirmar): cada refresco emite un token nuevo con el plazo completo, así que una sesión en uso no se corta. Se descartó un plazo absoluto desde el login: cortaría una vez por semana aunque se use todos los días.
+- **Reuso = robo**: presentar un token ya canjeado revoca toda la sesión (la cadena de tokens), con un margen de 30 segundos para dos pestañas o un reintento. Así, si alguien roba un token, el primero de los dos que lo usa después corta al otro, y el dueño lo nota porque tiene que volver a entrar.
+- **La cuenta manda**: el token de refresco guarda el security stamp. Si la cuenta se bloquea, cambia de rol, de persona o de contraseña, o se borra, la sesión no se renueva, igual que se corta el token de acceso.
+- **Se guarda solo el hash**: una copia de la base no permite usar las sesiones.
+- **Cerrar sesión revoca el refresco**. El token de acceso sigue valiendo hasta su vencimiento: con 30 minutos, no justifica una lista de tokens revocados.
+
 ## 2026-12-26 — Altas y ediciones atómicas: relaciones simples como enlaces en el cuerpo (API 0.20.0)
 
 Figuraba como pendiente ("Altas con relaciones no atómicas"): crear una entidad con relaciones eran varios pedidos (POST y un `$ref` por relación). Si fallaba un `$ref`, la entidad quedaba creada sin esa relación, y las reglas que dependen de una relación (DNI, monedas distintas) recién se controlaban en el segundo pedido.

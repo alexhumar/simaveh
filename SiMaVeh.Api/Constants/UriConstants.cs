@@ -40,6 +40,16 @@
         public const string AuthCambiarPassword = "cambiar-password";
 
         /// <summary>
+        /// Renovacion de la sesion con el token de refresco, relativo a <see cref="Auth"/>.
+        /// </summary>
+        public const string AuthRefrescar = "refrescar";
+
+        /// <summary>
+        /// Cierre de la sesion (revoca el token de refresco), relativo a <see cref="Auth"/>.
+        /// </summary>
+        public const string AuthCerrarSesion = "cerrar-sesion";
+
+        /// <summary>
         /// Administracion de cuentas.
         /// </summary>
         public const string AuthCuentas = Auth + "/cuentas";
