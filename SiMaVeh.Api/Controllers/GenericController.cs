@@ -73,6 +73,11 @@ namespace SiMaVeh.Api.Controllers
         protected readonly IVerificadorBorrado verificadorBorrado = parameters.VerificadorBorrado;
 
         /// <summary>
+        /// aplicadorEnlaces
+        /// </summary>
+        protected readonly IAplicadorEnlaces aplicadorEnlaces = parameters.AplicadorEnlaces;
+
+        /// <summary>
         /// Respuesta de una operacion de $ref. Un 400 de los ayudantes de relaciones siempre es un enlace invalido
         /// (ausente, mal formado o de otro tipo de entidad), y se responde con ese mensaje.
         /// </summary>
@@ -106,11 +111,31 @@ namespace SiMaVeh.Api.Controllers
         }
 
         /// <summary>
+        /// Asigna las relaciones que llegaron en el cuerpo (Navegacion@odata.bind) y valida la entidad resultante, sin
+        /// guardar: las reglas que dependen de una relacion recien se pueden controlar con la relacion asignada.
+        /// </summary>
+        /// <param name="entidad">Entidad nueva o existente, con los valores del cuerpo ya aplicados.</param>
+        /// <param name="validarSiempre">Validar aunque no haya enlaces (PUT y PATCH: la validacion automatica no ve las
+        /// relaciones que la entidad ya tenia).</param>
+        /// <returns>Un 400 con los mensajes, o null si se puede guardar.</returns>
+        protected async Task<IActionResult> AsignarEnlacesYValidarAsync<T>(T entidad, bool validarSiempre) where T : class
+        {
+            var errores = await aplicadorEnlaces.AplicarAsync(entidad);
+            if (errores.Count == 0 && (validarSiempre || aplicadorEnlaces.HayEnlaces))
+            {
+                errores = await validadorEntidades.ValidarSegunTipoAsync(entidad);
+            }
+
+            return errores.Count > 0 ? BadRequest(errores) : null;
+        }
+
+        /// <summary>
         /// Alta de un hijo ya vinculado a su padre (POST /Set(key)/Navegacion), en un solo guardado.
         /// </summary>
         /// <remarks>
         /// El padre se busca con los filtros de propiedad: si no es de la cuenta, 404. Asi un hijo nunca queda sin
-        /// dueno, que es lo que pasaria con un alta suelta seguida de un $ref.
+        /// dueno, que es lo que pasaria con un alta suelta seguida de un $ref. Las demas relaciones del hijo pueden venir en
+        /// el cuerpo (Navegacion@odata.bind); la del padre la fija la ruta.
         /// </remarks>
         /// <param name="key">Clave del padre.</param>
         /// <param name="hijo">Entidad a crear (validada por FluentValidation).</param>
@@ -129,7 +154,20 @@ namespace SiMaVeh.Api.Controllers
                 return NotFound();
             }
 
+            var errores = await aplicadorEnlaces.AplicarAsync(hijo);
+            if (errores.Count > 0)
+            {
+                return BadRequest(errores);
+            }
+
             vincular(padre, hijo);
+
+            errores = await validadorEntidades.ValidarSegunTipoAsync(hijo);
+            if (errores.Count > 0)
+            {
+                return BadRequest(errores);
+            }
+
             await repository.SaveChangesAsync();
 
             return Created(hijo);
@@ -168,7 +206,7 @@ namespace SiMaVeh.Api.Controllers
         }
 
         /// <summary>
-        /// Crea una entidad
+        /// Crea una entidad, con las relaciones simples que vengan en el cuerpo (Navegacion@odata.bind), en un solo guardado.
         /// </summary>
         /// <param name="entity"></param>
         /// <returns>Entidad creada</returns>
@@ -180,13 +218,19 @@ namespace SiMaVeh.Api.Controllers
                 return BadRequest(errorsBuilder.BuildErrors(ModelState));
             }
 
+            if (await AsignarEnlacesYValidarAsync(entity, validarSiempre: false) is IActionResult rechazo)
+            {
+                return rechazo;
+            }
+
             await repository.AddAsync(entity);
 
             return Created(entity);
         }
 
         /// <summary>
-        /// Actualiza una entidad existente
+        /// Reemplaza los valores de una entidad existente y asigna las relaciones del cuerpo; valida la entidad resultante
+        /// (con las relaciones que ya tenia) antes de guardar.
         /// </summary>
         /// <param name="key"></param>
         /// <param name="entity"></param>
@@ -204,20 +248,28 @@ namespace SiMaVeh.Api.Controllers
                 return BadRequest(new[] { MensajesApi.ClaveNoCoincide });
             }
 
-            if (!await repository.UpdateAsync(entity))
+            var existente = await repository.ReemplazarValoresAsync(entity);
+            if (existente == null)
             {
                 return NotFound();
             }
 
-            return Updated(entity);
+            if (await AsignarEnlacesYValidarAsync(existente, validarSiempre: true) is IActionResult rechazo)
+            {
+                return rechazo;
+            }
+
+            await repository.SaveChangesAsync();
+
+            return Updated(existente);
         }
 
         /// <summary>
         /// Actualiza una entidad existente
         /// </summary>
         /// <remarks>
-        /// La validacion automatica ve el Delta, no la entidad: se valida la entidad resultante antes de guardar.
-        /// Si no es valida, no se guarda nada (el contexto es del pedido y se descarta).
+        /// La validacion automatica ve el Delta, no la entidad: se valida la entidad resultante (con las relaciones del
+        /// cuerpo ya asignadas) antes de guardar. Si no es valida, no se guarda nada (el contexto es del pedido y se descarta).
         /// </remarks>
         /// <param name="key"></param>
         /// <param name="entity"></param>
@@ -243,10 +295,9 @@ namespace SiMaVeh.Api.Controllers
 
             entity.Patch(existingEntity);
 
-            var errores = await validadorEntidades.ValidarAsync(existingEntity);
-            if (errores.Count > 0)
+            if (await AsignarEnlacesYValidarAsync(existingEntity, validarSiempre: true) is IActionResult rechazo)
             {
-                return BadRequest(errores);
+                return rechazo;
             }
 
             await repository.SaveChangesAsync();

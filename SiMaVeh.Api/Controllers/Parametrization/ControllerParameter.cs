@@ -19,13 +19,15 @@ namespace SiMaVeh.Api.Controllers.Parametrization
     /// <param name="errorsBuilder"></param>
     /// <param name="validadorEntidades"></param>
     /// <param name="verificadorBorrado"></param>
+    /// <param name="aplicadorEnlaces"></param>
     public class ControllerParameter(IODataRelatedEntityChanger relatedEntityChanger,
         IODataRelatedEntityAdder relatedEntityAdder,
         IODataRelatedEntityRemover relatedEntityRemover,
         IEntityTypeGetter entityTypeGetter,
         IErrorsBuilder errorsBuilder,
         IValidadorEntidades validadorEntidades,
-        IVerificadorBorrado verificadorBorrado) : IControllerParameter
+        IVerificadorBorrado verificadorBorrado,
+        IAplicadorEnlaces aplicadorEnlaces) : IControllerParameter
     {
         /// <summary>
         /// RelatedEntityChanger
@@ -61,5 +63,8 @@ namespace SiMaVeh.Api.Controllers.Parametrization
         /// VerificadorBorrado
         /// </summary>
         public IVerificadorBorrado VerificadorBorrado { get; } = verificadorBorrado;
+
+        /// <inheritdoc/>
+        public IAplicadorEnlaces AplicadorEnlaces { get; } = aplicadorEnlaces;
     }
 }

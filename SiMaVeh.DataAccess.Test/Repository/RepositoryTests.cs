@@ -116,6 +116,26 @@ namespace SiMaVeh.DataAccess.Test.Repository
         }
 
         [Fact]
+        public async Task ReemplazarValoresAsync_CambiaLaEntidadTrackeadaSinGuardar()
+        {
+            await repository.AddAsync(Nuevo(1, "Celular"));
+
+            var entidad = await repository.ReemplazarValoresAsync(new TipoTelefono { Id = 1, Nombre = "Movil", Descripcion = "Nueva" });
+
+            //El PUT asigna los enlaces y valida antes de guardar: hasta entonces, la base no cambia.
+            Assert.Equal("Movil", entidad.Nombre);
+            Assert.Equal("Celular", LeerEnNuevoScope(1).Nombre);
+            await repository.SaveChangesAsync();
+            Assert.Equal("Movil", LeerEnNuevoScope(1).Nombre);
+        }
+
+        [Fact]
+        public async Task ReemplazarValoresAsync_EntidadInexistente_DevuelveNull()
+        {
+            Assert.Null(await repository.ReemplazarValoresAsync(Nuevo(5)));
+        }
+
+        [Fact]
         public async Task SaveChangesAsync_PersisteLosCambiosPendientes()
         {
             await repository.AddAsync(Nuevo(1, "Celular"));

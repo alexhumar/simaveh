@@ -2,16 +2,11 @@
 
 Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al resolver un punto, se quita de acá y se documenta en la spec que corresponda (y en [decisiones](decisiones.md) si hubo una decisión).
 
-## Defectos o comportamientos a revisar
-
-| Tema | Detalle |
-| --- | --- |
-| **Altas con relaciones no atómicas** | Crear una entidad con relaciones son varios pedidos (POST + `$ref`). Si falla un `$ref`, queda creada sin esa relación. |
-
 ## Reglas de negocio sin definir
 
 - **Próximos mantenimientos**: si hace falta avisar por otros medios (email, notificaciones) o guardar el historial de avisos. Hoy solo se consultan.
 - **Mantenimiento**: si el reparador debe trabajar en el taller del servicio.
+- **Relaciones obligatorias**: desde la 0.20.0 las relaciones simples se pueden asignar en el mismo pedido del alta, así que los validadores ya podrían exigirlas (por ejemplo, el país de una provincia o la marca de un grupo de modelo). Falta decidir cuáles; hoy ninguna se exige ([02 - Dominio](02-dominio/README.md)).
 - **Avisos por repuesto o por pieza**: los próximos mantenimientos se controlan por repuesto. Si el usuario registra el cambio con un repuesto específico (un filtro de una marca determinada), el genérico recomendado sigue figurando como vencido. Con los repuestos genéricos de los datos iniciales se va a notar más. Falta decidir si un reemplazo debería contar para todos los repuestos de la misma pieza.
 - **Vehículos usados sin historial**: al cargar un auto con años y kilómetros, casi todos los repuestos recomendados figuran como vencidos hasta registrar sus cambios. Es la regla definida en la 0.12.0, pero con las recomendaciones iniciales aparece desde el primer auto.
 

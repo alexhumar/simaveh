@@ -235,7 +235,8 @@ namespace SiMaVeh.Api.Test
         {
             var operacion = Operacion(Prefijo + path, HttpMethod.Post);
 
-            Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.RequestBody.Content["application/json"].Schema));
+            //El cuerpo es el de escritura: las demas relaciones simples van como enlaces (la del padre la fija la ruta).
+            Assert.EndsWith(tipo + "Escritura", ContratoFixture.IdReferencia(operacion.RequestBody.Content["application/json"].Schema));
             Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.Responses["201"].Content["application/json"].Schema));
             Assert.True(operacion.Responses.ContainsKey("404"));
         }
