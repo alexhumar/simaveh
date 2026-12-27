@@ -130,6 +130,11 @@ namespace SiMaVeh.Domain.Test.Validators
                     e.Dias = null;
                     e.Meses = null;
                     e.Anios = null;
+                }),
+                I<PeriodicidadMantenimiento>("Por defecto con modelo", "ModeloVehiculo", e =>
+                {
+                    e.EsDefault = true;
+                    e.ModeloVehiculo = Crear.ModeloVehiculo();
                 })),
             ["Pieza"] = C(new ValidadorPieza(), () => Crear.Pieza(), TargetMantenimiento<Pieza>()),
             ["PresionNeumatico"] = C(new ValidadorPresionNeumatico(), () => Crear.PresionNeumatico(),
@@ -152,7 +157,12 @@ namespace SiMaVeh.Domain.Test.Validators
                 I<Telefono>("Numero con separadores seguidos", "Numero", e => e.Numero = "11--4444"),
                 I<Telefono>("Numero de mas de 20 caracteres", "Numero", e => e.Numero = "+54 9 11 4444-5555 12")),
             ["TipoCambio"] = C(new ValidadorTipoCambio(), () => Crear.TipoCambio(),
-                I<TipoCambio>("CoeficienteCambio 0", "CoeficienteCambio", e => e.CoeficienteCambio = 0)),
+                I<TipoCambio>("CoeficienteCambio 0", "CoeficienteCambio", e => e.CoeficienteCambio = 0),
+                I<TipoCambio>("Monedas iguales", "MonedaDestino", e =>
+                {
+                    e.MonedaOrigen = Crear.Moneda("ARS");
+                    e.MonedaDestino = Crear.Moneda("ARS");
+                })),
             ["TipoDocumento"] = C(new ValidadorTipoDocumento(), () => Crear.TipoDocumento(), TipoConDescripcion<TipoDocumento>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
             ["TipoEntidadReparadora"] = C(new ValidadorTipoEntidadReparadora(), () => Crear.TipoEntidadReparadora(), TipoConDescripcion<TipoEntidadReparadora>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
             ["TipoFuenteEnergia"] = C(new ValidadorTipoFuenteEnergia(), () => Crear.TipoFuenteEnergia(), TipoConDescripcion<TipoFuenteEnergia>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
@@ -239,6 +249,36 @@ namespace SiMaVeh.Domain.Test.Validators
             var periodicidad = new PeriodicidadMantenimiento { Kilometros = kilometros, Dias = dias, Meses = meses, Anios = anios };
 
             Assert.True(new ValidadorPeriodicidadMantenimiento().Validate(periodicidad).IsValid);
+        }
+
+        [Fact]
+        public void Validar_PeriodicidadMantenimiento_ConModeloSinSerPorDefecto_EsValida()
+        {
+            var periodicidad = Crear.PeriodicidadMantenimiento();
+            periodicidad.ModeloVehiculo = Crear.ModeloVehiculo();
+
+            Assert.True(new ValidadorPeriodicidadMantenimiento().Validate(periodicidad).IsValid);
+        }
+
+        [Theory]
+        [InlineData("ARS", "USD", true)]
+        [InlineData("ARS", null, true)]
+        [InlineData(null, "USD", true)]
+        [InlineData("USD", "USD", false)]
+        public void Validar_TipoCambio_Monedas(string origen, string destino, bool valido)
+        {
+            //Las monedas se asignan de a una (por $ref): con una sola todavia no hay nada que comparar.
+            var tipoCambio = Crear.TipoCambio();
+            tipoCambio.MonedaOrigen = origen == null ? null : Crear.Moneda(origen);
+            tipoCambio.MonedaDestino = destino == null ? null : Crear.Moneda(destino);
+
+            var resultado = new ValidadorTipoCambio().Validate(tipoCambio);
+
+            Assert.Equal(valido, resultado.IsValid);
+            if (!valido)
+            {
+                Assert.Equal([ValidadorTipoCambio.MensajeMonedasIguales], resultado.Errors.Select(e => e.ErrorMessage));
+            }
         }
 
         [Fact]

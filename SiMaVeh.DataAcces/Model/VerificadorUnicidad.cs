@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
-using Microsoft.EntityFrameworkCore.Metadata;
 using SiMaVeh.DataAccess.Model.Interfaces;
 using SiMaVeh.Domain.Models;
 using System;
@@ -35,6 +34,8 @@ namespace SiMaVeh.DataAccess.Model
     /// impide editar otros datos de la entidad.</item>
     /// <item>No hay indices unicos en la base: los datos que ya estaban cargados pueden tener duplicados, y el indice
     /// haria fallar la migracion. Por lo mismo, dos altas del mismo valor en un solo guardado no se detectan.</item>
+    /// <item>Las reglas entre relaciones (<see cref="ReglasRelaciones"/>) solo se controlan cuando todas sus relaciones
+    /// estan asignadas: como se asignan por $ref, el control llega al asignar la ultima.</item>
     /// </list>
     /// </remarks>
     public class VerificadorUnicidad : IVerificadorUnicidad
@@ -65,6 +66,18 @@ namespace SiMaVeh.DataAccess.Model
             new(typeof(Automovil), nameof(Automovil.NumeroChasis), null, "Ya existe un automóvil con el número de chasis '{0}'.")
         ];
 
+        /// <summary>
+        /// Combinaciones de relaciones que no se repiten: una periodicidad por repuesto y modelo, y una por defecto por
+        /// repuesto (decision del 2026-12-26).
+        /// </summary>
+        public static readonly IReadOnlyList<ReglaUnicidadRelaciones> ReglasRelaciones =
+        [
+            new(typeof(PeriodicidadMantenimiento), [nameof(PeriodicidadMantenimiento.Repuesto), nameof(PeriodicidadMantenimiento.ModeloVehiculo)], null,
+                "Ya existe una periodicidad de ese repuesto para ese modelo."),
+            new(typeof(PeriodicidadMantenimiento), [nameof(PeriodicidadMantenimiento.Repuesto)], nameof(PeriodicidadMantenimiento.EsDefault),
+                "Ya existe una periodicidad por defecto de ese repuesto.")
+        ];
+
         private static readonly MethodInfo ExisteGenerico =
             typeof(VerificadorUnicidad).GetMethod(nameof(ExisteAsync), BindingFlags.NonPublic | BindingFlags.Static);
 
@@ -84,10 +97,7 @@ namespace SiMaVeh.DataAccess.Model
                 foreach (var regla in Reglas.Where(r => r.Tipo.IsInstanceOfType(entrada.Entity)))
                 {
                     var propiedad = entrada.Property(regla.Propiedad);
-                    var claveAlcance = regla.Alcance == null
-                        ? null
-                        : entrada.Metadata.FindNavigation(regla.Alcance).ForeignKey.Properties.Single();
-                    var alcance = claveAlcance == null ? null : entrada.Property(claveAlcance.Name);
+                    var alcance = regla.Alcance == null ? null : ClaveForanea(entrada, regla.Alcance);
 
                     if (propiedad.CurrentValue is not string valor || valor.Length == 0
                         || (entrada.State == EntityState.Modified && !propiedad.IsModified && alcance?.IsModified != true))
@@ -95,12 +105,27 @@ namespace SiMaVeh.DataAccess.Model
                         continue;
                     }
 
-                    var existe = (Task<bool>)ExisteGenerico.MakeGenericMethod(regla.Tipo)
-                        .Invoke(null, [contexto, entrada, regla.Propiedad, valor, claveAlcance, alcance?.CurrentValue, cancellationToken]);
-
-                    if (await existe)
+                    if (await ExisteEnTipoAsync(contexto, regla.Tipo, entrada, regla.Propiedad, valor, alcance == null ? [] : [alcance], cancellationToken))
                     {
                         errores.Add(string.Format(regla.Mensaje, valor));
+                    }
+                }
+
+                foreach (var regla in ReglasRelaciones.Where(r => r.Tipo.IsInstanceOfType(entrada.Entity)))
+                {
+                    var claves = regla.Navegaciones.Select(n => ClaveForanea(entrada, n)).ToList();
+                    var condicion = regla.Condicion == null ? null : entrada.Property(regla.Condicion);
+
+                    if ((condicion != null && condicion.CurrentValue is not true)
+                        || claves.Any(c => c.CurrentValue == null)
+                        || (entrada.State == EntityState.Modified && !claves.Any(c => c.IsModified) && condicion?.IsModified != true))
+                    {
+                        continue;
+                    }
+
+                    if (await ExisteEnTipoAsync(contexto, regla.Tipo, entrada, null, null, condicion == null ? claves : [.. claves, condicion], cancellationToken))
+                    {
+                        errores.Add(regla.Mensaje);
                     }
                 }
             }
@@ -108,24 +133,38 @@ namespace SiMaVeh.DataAccess.Model
             return errores;
         }
 
-        private static Task<bool> ExisteAsync<TEntidad>(DbContext contexto, EntityEntry entrada, string propiedad, string valor,
-            IProperty claveAlcance, object valorAlcance, CancellationToken cancellationToken) where TEntidad : class
-        {
-            //e => EF.Property<string>(e, propiedad) != null && EF.Property<string>(e, propiedad).ToLower() == valor
-            //     [&& EF.Property<TFk>(e, fk) == alcance] [&& EF.Property<TId>(e, id) != id (en una edicion)]
-            var parametro = Expression.Parameter(typeof(TEntidad), "e");
-            var texto = Leer(parametro, propiedad, typeof(string));
-            Expression condicion = Expression.AndAlso(
-                Expression.NotEqual(texto, Expression.Constant(null, typeof(string))),
-                Expression.Equal(
-                    Expression.Call(texto, nameof(string.ToLower), Type.EmptyTypes),
-                    Expression.Constant(valor.ToLowerInvariant())));
+        private static PropertyEntry ClaveForanea(EntityEntry entrada, string navegacion) =>
+            entrada.Property(entrada.Metadata.FindNavigation(navegacion).ForeignKey.Properties.Single().Name);
 
-            if (claveAlcance != null)
+        private static Task<bool> ExisteEnTipoAsync(DbContext contexto, Type tipo, EntityEntry entrada, string propiedadTexto, string texto,
+            IReadOnlyList<PropertyEntry> iguales, CancellationToken cancellationToken) =>
+            (Task<bool>)ExisteGenerico.MakeGenericMethod(tipo)
+                .Invoke(null, [contexto, entrada, propiedadTexto, texto, iguales, cancellationToken]);
+
+        private static Task<bool> ExisteAsync<TEntidad>(DbContext contexto, EntityEntry entrada, string propiedadTexto, string valorTexto,
+            IReadOnlyList<PropertyEntry> iguales, CancellationToken cancellationToken) where TEntidad : class
+        {
+            //e => [EF.Property<string>(e, texto) != null && EF.Property<string>(e, texto).ToLower() == valor]
+            //     [&& EF.Property<T>(e, igual) == valor ...] [&& EF.Property<TId>(e, id) != id (en una edicion)]
+            var parametro = Expression.Parameter(typeof(TEntidad), "e");
+            Expression condicion = Expression.Constant(true);
+
+            if (propiedadTexto != null)
             {
+                var texto = Leer(parametro, propiedadTexto, typeof(string));
+                condicion = Expression.AndAlso(
+                    Expression.NotEqual(texto, Expression.Constant(null, typeof(string))),
+                    Expression.Equal(
+                        Expression.Call(texto, nameof(string.ToLower), Type.EmptyTypes),
+                        Expression.Constant(valorTexto.ToLowerInvariant())));
+            }
+
+            foreach (var igual in iguales)
+            {
+                var tipo = igual.Metadata.ClrType;
                 condicion = Expression.AndAlso(condicion, Expression.Equal(
-                    Leer(parametro, claveAlcance.Name, claveAlcance.ClrType),
-                    Expression.Constant(valorAlcance, claveAlcance.ClrType)));
+                    Leer(parametro, igual.Metadata.Name, tipo),
+                    Expression.Constant(igual.CurrentValue, tipo)));
             }
 
             //Un alta todavia no esta en la base; una edicion no se compara consigo misma.

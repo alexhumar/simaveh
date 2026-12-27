@@ -38,6 +38,42 @@ namespace SiMaVeh.DataAccess.Test.Model
             Assert.True(repetidos.Count == 0, $"{regla.Tipo.Name}.{regla.Propiedad} repetido: {string.Join(", ", repetidos)}");
         }
 
+        public static TheoryData<int> ReglasRelaciones => new(Enumerable.Range(0, VerificadorUnicidad.ReglasRelaciones.Count));
+
+        [Theory]
+        [MemberData(nameof(ReglasRelaciones))]
+        public void NoRepitenRelacionesUnicas(int indice)
+        {
+            var regla = VerificadorUnicidad.ReglasRelaciones[indice];
+            var claves = regla.Navegaciones
+                .Select(n => modelo.Model.FindEntityType(regla.Tipo).FindNavigation(n).ForeignKey.Properties.Single().Name)
+                .ToList();
+
+            var repetidos = modelo.Model.GetEntityTypes()
+                .Where(e => regla.Tipo.IsAssignableFrom(e.ClrType))
+                .SelectMany(t => t.GetSeedData())
+                .Where(s => regla.Condicion == null || (s.TryGetValue(regla.Condicion, out var condicion) && condicion is true))
+                .Where(s => claves.All(k => s.TryGetValue(k, out var valor) && valor != null))
+                .GroupBy(s => string.Join("|", claves.Select(k => s[k])))
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            Assert.True(repetidos.Count == 0, $"{regla.Mensaje} ({string.Join(", ", claves)}: {string.Join("; ", repetidos)})");
+        }
+
+        [Fact]
+        public void PeriodicidadesPorDefectoSinModelo()
+        {
+            var conModelo = modelo.Model.FindEntityType(typeof(PeriodicidadMantenimiento)).GetSeedData()
+                .Where(s => s.TryGetValue(nameof(PeriodicidadMantenimiento.EsDefault), out var esDefault) && esDefault is true)
+                .Where(s => s.TryGetValue("ModeloVehiculoId", out var modeloId) && modeloId != null)
+                .Select(s => s["Id"])
+                .ToList();
+
+            Assert.Empty(conModelo);
+        }
+
         [Theory]
         [InlineData(typeof(Moneda), nameof(Moneda.Id), ValidadorMoneda.PatronCodigo)]
         [InlineData(typeof(Localidad), nameof(Localidad.CPA), ValidadorLocalidad.PatronCPA)]

@@ -93,7 +93,7 @@ Validaciones desactivadas: `GrupoModelo` y `TipoFuenteEnergia` obligatorios.
 
 ## EquipamientoAirbags
 
-Combinación de airbags que puede tener un modelo. **Entity set**: `EquipamientosAirbags`. Sin relaciones propias.
+Combinación de airbags que puede tener un modelo. **Entity set**: `EquipamientosAirbags`. Sin relaciones propias. **Solo lectura**: nadie lo crea, modifica ni borra (403); se asigna a los modelos.
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ Combinación de airbags que puede tener un modelo. **Entity set**: `Equipamiento
 Ejemplo: conductor y acompañante, laterales delanteros y ningún trasero → `CALLNN`.
 
 - La base trae **todas las combinaciones posibles**: 2 × 2 × 4⁴ = 1024 ([datos iniciales](../03-datos-iniciales.md)).
-- Como el Id depende de los valores, modificar un equipamiento equivale a convertirlo en otra combinación. **Sin definir**: si se debe permitir modificar o borrar este catálogo (hoy, solo el Administrador puede).
+- Como el Id depende de los valores, modificar un equipamiento equivaldría a convertirlo en otra combinación, y la base ya las tiene todas: por eso es de solo lectura ([decisiones](../decisiones.md)).
 
 ## TipoFuenteEnergia
 

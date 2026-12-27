@@ -94,6 +94,26 @@ namespace SiMaVeh.Api.Test
             Assert.True(operacion.Responses.ContainsKey("403"));
         }
 
+        [Theory]
+        [InlineData(EntitySet.EquipamientoAirbag)]
+        [InlineData(EntitySet.UbicacionPieza)]
+        public void CatalogosCalculados_NingunRolEscribe(string conjunto)
+        {
+            //Solo lectura (decision del 2026-12-26): las escrituras declaran la lista de roles vacia, y el front no las ofrece.
+            var escrituras = Documento.Paths
+                .Where(p => p.Key == $"{Prefijo}/{conjunto}" || p.Key.StartsWith($"{Prefijo}/{conjunto}("))
+                .SelectMany(p => p.Value.Operations.Where(o => o.Key != HttpMethod.Get).Select(o => (Path: p.Key, Metodo: o.Key, Operacion: o.Value)))
+                .ToList();
+
+            Assert.NotEmpty(escrituras);
+            foreach (var (path, metodo, operacion) in escrituras)
+            {
+                Assert.True(operacion.Extensions?.ContainsKey(ExtensionesContrato.Roles) == true, $"{metodo} {path} no declara roles");
+                Assert.Empty(Roles(operacion));
+                Assert.True(operacion.Responses.ContainsKey("403"), $"{metodo} {path} no documenta el 403");
+            }
+        }
+
         [Fact]
         public void Cuentas_SoloAdministrador()
         {

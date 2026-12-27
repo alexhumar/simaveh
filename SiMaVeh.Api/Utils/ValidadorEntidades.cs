@@ -29,5 +29,23 @@ namespace SiMaVeh.Api.Utils
             var resultado = await validador.ValidateAsync(entidad);
             return [.. resultado.Errors.Select(e => e.ErrorMessage)];
         }
+
+        /// <inheritdoc/>
+        public async Task<IReadOnlyList<string>> ValidarSegunTipoAsync(object entidad)
+        {
+            ArgumentNullException.ThrowIfNull(entidad);
+
+            //El tipo del proxy de lazy loading no tiene validador: se sube por la jerarquia hasta encontrar uno.
+            for (var tipo = entidad.GetType(); tipo != null && tipo != typeof(object); tipo = tipo.BaseType)
+            {
+                if (servicios.GetService(typeof(IValidator<>).MakeGenericType(tipo)) is IValidator validador)
+                {
+                    var resultado = await validador.ValidateAsync(new ValidationContext<object>(entidad));
+                    return [.. resultado.Errors.Select(e => e.ErrorMessage)];
+                }
+            }
+
+            return [];
+        }
     }
 }

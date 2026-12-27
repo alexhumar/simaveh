@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace SiMaVeh.DataAccess.Model
@@ -8,11 +7,5 @@ namespace SiMaVeh.DataAccess.Model
     /// <see cref="VerificadorUnicidad"/>). No se guarda nada. La API la responde como 400 con los mensajes.
     /// </summary>
     /// <param name="errores">Un mensaje por cada dato repetido.</param>
-    public class ExcepcionDatosDuplicados(IReadOnlyList<string> errores) : Exception(string.Join(" ", errores))
-    {
-        /// <summary>
-        /// Un mensaje por cada dato repetido.
-        /// </summary>
-        public IReadOnlyList<string> Errores { get; } = errores;
-    }
+    public class ExcepcionDatosDuplicados(IReadOnlyList<string> errores) : ExcepcionCambioRechazado(errores);
 }

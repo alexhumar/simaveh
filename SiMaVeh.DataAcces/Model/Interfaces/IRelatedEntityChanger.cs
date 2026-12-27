@@ -34,8 +34,11 @@ namespace SiMaVeh.DataAccess.Model.Interfaces
         /// <param name="targetBeKey"></param>
         /// <param name="relatedBeKey"></param>
         /// <param name="cambio"></param>
+        /// <param name="antesDeGuardar">Control opcional de la entidad destino ya cambiada, antes de guardar (la API la
+        /// valida). Si lanza una excepcion, no se guarda nada.</param>
         /// <returns>false si alguna de las entidades no existe</returns>
-        Task<bool> TryChangeRelatedEntityAsync<TTargetBe, TTargetBeId, TRelatedBe, TRelatedBeId>(TTargetBeId targetBeKey, TRelatedBeId relatedBeKey, Action<TTargetBe, TRelatedBe> cambio)
+        Task<bool> TryChangeRelatedEntityAsync<TTargetBe, TTargetBeId, TRelatedBe, TRelatedBeId>(TTargetBeId targetBeKey, TRelatedBeId relatedBeKey, Action<TTargetBe, TRelatedBe> cambio,
+            Func<TTargetBe, Task> antesDeGuardar = null)
             where TTargetBe : DomainMember<TTargetBeId>
             where TRelatedBe : DomainMember<TRelatedBeId>;
     }
