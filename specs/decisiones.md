@@ -4,6 +4,15 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-26 — Reglas que dependen de una relación, periodicidades sin repetir y catálogos calculados de solo lectura (API 0.19.0)
+
+Figuraban como pendientes ("Tipo de cambio", "Periodicidad de mantenimiento" y "EquipamientosAirbags / UbicacionesPieza"). Además, al validar el DNI según el tipo de documento (0.18.0) quedó a la vista que asignar una relación por `$ref` no validaba nada: una persona con un número que no es DNI podía pasar a tener tipo DNI.
+
+- **El `$ref` valida la entidad resultante**, como el PATCH (implementación de la regla de abajo): las reglas que dependen de una relación solo se pueden controlar cuando la relación se asigna, porque los cuerpos no llevan relaciones. Si no es válida, 400 con los mensajes y no se asigna nada. Se valida con el validador del tipo real de la entidad (un `Automovil` asignado por la navegación de `Vehiculo` usa el de automóvil).
+- **Tipo de cambio: monedas distintas** (decisión del usuario). Se reactiva la regla, que estaba comentada porque las monedas llegan de a una por `$ref`: se controla cuando están las dos. El coeficiente es "1 de origen = coeficiente de destino", la lectura del nombre.
+- **Periodicidad: la de por defecto no lleva modelo y no hay repetidas** (decisión del usuario): una por repuesto y modelo, y una por defecto por repuesto. La primera es del validador; las de no repetir, de `VerificadorUnicidad`, que suma reglas entre relaciones. Se controlan cuando las relaciones están asignadas. Los datos iniciales cumplen (son 25 por defecto, de repuestos distintos y sin modelo). En una base con repetidas de antes, el cálculo sigue usando la de menor Id.
+- **Airbags y ubicaciones de pieza, solo lectura** (decisión del usuario): el Id sale de los datos y la base trae todas las combinaciones, así que crear, modificar o borrar no tiene sentido (modificar sería convertirlo en otra combinación). La matriz de acceso no le da la escritura a ningún rol (403), y el contrato publica `x-simaveh-roles: []`, así que el front no ofrece esas acciones. Se siguen asignando a los modelos y las piezas.
+
 ## 2026-12-26 — Datos limpios: recorte, formatos, teléfono como texto y sin duplicados (API 0.18.0)
 
 Figuraban como pendientes ("Duplicados", "Formatos", "Teléfono como entero", "Textos con solo espacios" y "Códigos postales"): un texto con solo espacios pasaba como obligatorio, se podían repetir nombres, documentos y patentes, no se validaba ningún formato, el teléfono era un entero, y el CPA era obligatorio aunque las localidades iniciales no lo tenían.

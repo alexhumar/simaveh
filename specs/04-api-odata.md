@@ -49,6 +49,7 @@ Los cuerpos de POST, PUT y PATCH llevan **solo propiedades simples**. Un cuerpo 
 - La URL de `@odata.id` es absoluta y usa la raíz del servicio que informa la propia API (el `@odata.context` de `GET /simaveh`), por ejemplo `https://localhost:44340/simaveh/Marcas(1)`.
 - El enlace tiene que tener la forma `<raíz>/Set(clave)` y apuntar al tipo de la navegación (o a un derivado: un `Automoviles(5)` vale para la navegación `Vehiculo`). Un enlace relativo, mal formado, sin clave o a otro entity set responde **400**.
 - Si la entidad o la relacionada no existe (o es ajena), responde 404. Si la navegación no admite esa operación, 501.
+- **Asignar una relación simple valida la entidad resultante**, como el PATCH: si no cumple una regla que depende de esa relación (por ejemplo, asignar el tipo DNI a una persona con un número que no lo es, o la misma moneda como origen y destino), responde **400** con los mensajes del validador y no se asigna. Las reglas de datos que no se repiten también se controlan ([Errores](#errores)).
 - **Las relaciones simples no se vacían**: una vez asignada, solo se reemplaza por otra. Es una decisión de diseño ([decisiones](decisiones.md)).
 - Qué operaciones admite cada relación está en la columna "Asignación" de cada entidad ([02 - Dominio](02-dominio/README.md)).
 - Un alta con relaciones son varios pedidos: POST de la entidad, después un `$ref` por relación. No es atómico: si falla un `$ref`, la entidad queda creada sin esa relación.

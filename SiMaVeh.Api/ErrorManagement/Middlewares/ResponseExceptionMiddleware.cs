@@ -16,6 +16,8 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
     /// <remarks>
     /// - Si el cliente corto el pedido, no es un error de la API: se registra como informacion y no se responde nada.
     /// - Si la respuesta ya empezo a enviarse, no se puede reemplazar: se registra y se relanza (el servidor corta la conexion).
+    /// - Si un cambio no cumple las reglas del dominio al guardar (<see cref="ExcepcionCambioRechazado"/>: datos repetidos, o la
+    ///   entidad que resulta de un $ref no es valida), es un error del pedido: responde 400 con sus mensajes.
     /// - Si la base rechaza el cambio por una clave foranea (por ejemplo, borrar una Marca que tiene grupos de modelo), es un
     ///   error del pedido: responde 409 con <see cref="MensajesApi.RegistroEnUso"/>.
     /// </remarks>
@@ -40,9 +42,9 @@ namespace SiMaVeh.Api.ErrorManagement.Middlewares
                 logger.LogError(e, "Error SiMaVeh con la respuesta ya iniciada: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
                 throw;
             }
-            catch (ExcepcionDatosDuplicados e)
+            catch (ExcepcionCambioRechazado e)
             {
-                logger.LogInformation("Cambio rechazado por datos repetidos: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
+                logger.LogInformation("Cambio rechazado por las reglas del dominio: {Metodo} {Ruta}", context.Request.Method, context.Request.Path);
 
                 context.Response.Clear();
                 await ResultadoErrores.EscribirAsync(context, StatusCodes.Status400BadRequest, e.Errores);
