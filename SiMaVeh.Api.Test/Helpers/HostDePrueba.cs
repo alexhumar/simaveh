@@ -48,8 +48,9 @@ namespace SiMaVeh.Api.Test.Helpers
         /// <param name="configuracion">Valores de configuracion adicionales o que reemplazan a los de prueba (null borra la clave).</param>
         /// <param name="entorno">Entorno del host (por defecto Production, como el HostBuilder).</param>
         /// <param name="servicios">Registros que reemplazan a los reales (ej. un servicio que falla), o null.</param>
+        /// <param name="raizWeb">Carpeta wwwroot (el front compilado), o null si la API no lo sirve.</param>
         public static async Task<IHost> CrearAsync(IDictionary<string, string> configuracion = null, string entorno = null,
-            Action<IServiceCollection> servicios = null)
+            Action<IServiceCollection> servicios = null, string raizWeb = null)
         {
             var edmModel = new SiMaVehODataModelBuilder(new EntityTypeGetter()).GetEdmModel();
             var sufijo = Guid.NewGuid().ToString();
@@ -73,7 +74,7 @@ namespace SiMaVeh.Api.Test.Helpers
                     registry.IncludeRegistry<DataAccessRegistry>();
                 })
                 .ConfigureAppConfiguration(c => c.AddInMemoryCollection(valores))
-                .ConfigureWebHost(web => web
+                .ConfigureWebHost(web => (raizWeb == null ? web : web.UseWebRoot(raizWeb))
                     .UseTestServer()
                     .ConfigureServices((contexto, services) =>
                     {

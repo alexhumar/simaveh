@@ -1,4 +1,6 @@
-﻿namespace SiMaVeh.Api.Constants
+﻿using System.Collections.Generic;
+
+namespace SiMaVeh.Api.Constants
 {
     public class UriConstants
     {
@@ -63,5 +65,21 @@
         /// Proximos mantenimientos de los vehiculos (fuera del prefijo OData).
         /// </summary>
         public const string ProximosMantenimientos = "mantenimientos-proximos";
+
+        /// <summary>
+        /// Version de la aplicacion (fuera del prefijo OData).
+        /// </summary>
+        public const string Version = "version";
+
+        /// <summary>
+        /// Pagina del front, dentro de wwwroot (solo si la API lo sirve).
+        /// </summary>
+        public const string PaginaFront = "index.html";
+
+        /// <summary>
+        /// Primer segmento de las rutas de la API: ninguna se deriva al front. Los contratos (openapi.json y openapi.yaml)
+        /// no hacen falta, porque las rutas con extension tampoco se derivan.
+        /// </summary>
+        public static readonly IReadOnlyList<string> PrefijosApi = [PrefijoRutaOData, Auth, Version, ProximosMantenimientos, PrefijoSwaggerUI];
     }
 }
