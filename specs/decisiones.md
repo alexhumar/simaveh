@@ -4,12 +4,20 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-28 — Operación configurable (API 0.22.0)
+
+Figuraban como pendientes: las rutas de log eran fijas de Windows, y no había CORS ni manera de tomar la IP real del cliente detrás de un proxy. El usuario eligió que se configuren (2026-12-26); el hosting y los certificados siguen sin definir.
+
+- **Carpeta de logs**: `Logs:Carpeta`. Por defecto, la carpeta `logs` junto a la API, en cualquier sistema operativo (antes, `c:\Logs\SiMaVeh`). El log interno de NLog va siempre a esa carpeta por defecto: NLog se configura antes de leer la de la aplicación.
+- **CORS**: `Cors:Origenes`, la lista de orígenes permitidos. Vacía (por defecto), no hay CORS, como hasta ahora. Se permite cualquier método y encabezado, sin cookies (la sesión viaja en `Authorization`), y se expone `Retry-After`. No se acepta `*`: los orígenes se nombran uno por uno. Un origen con barra final o con ruta impide arrancar: nunca coincidiría con el que manda el navegador.
+- **Encabezados reenviados**: `Proxy:Conocidos` (direcciones IP) y `Proxy:Redes` (CIDR). `X-Forwarded-For` y `X-Forwarded-Proto` se aceptan solo en los pedidos que llegan desde ellos; sin ninguno configurado se ignoran, porque cualquier cliente podría falsificarlos. Con eso, el límite de intentos de login cuenta por la IP real del cliente. Una IP que el cliente agrega al encabezado no se toma: se recorre de derecha a izquierda mientras la dirección anterior sea de un proxy de confianza.
+
 ## 2026-12-27 — Refresh token rotativo y token de acceso de 30 minutos (API 0.21.0)
 
 Figuraba como pendiente ("Sin refresh token"): el token duraba 8 horas y al vencer había que iniciar sesión de nuevo. Acortarlo sin un refresco obligaba a loguearse a cada rato; alargarlo dejaba un token robado útil por más tiempo.
 
 - **Refresh token rotativo** (decisión del usuario): el token de acceso pasa a durar **30 minutos** y la sesión se renueva con un token de refresco de **7 días**, que se canjea una sola vez. El front lo renueva solo.
-- **Los 7 días cuentan desde el último uso** (supuesto del implementador, a confirmar): cada refresco emite un token nuevo con el plazo completo, así que una sesión en uso no se corta. Se descartó un plazo absoluto desde el login: cortaría una vez por semana aunque se use todos los días.
+- **Los 7 días cuentan desde el último uso** (confirmado por el usuario el 2026-12-27): cada refresco emite un token nuevo con el plazo completo, así que una sesión en uso no se corta. Se descartó un plazo absoluto desde el login: cortaría una vez por semana aunque se use todos los días.
 - **Reuso = robo**: presentar un token ya canjeado revoca toda la sesión (la cadena de tokens), con un margen de 30 segundos para dos pestañas o un reintento. Así, si alguien roba un token, el primero de los dos que lo usa después corta al otro, y el dueño lo nota porque tiene que volver a entrar.
 - **La cuenta manda**: el token de refresco guarda el security stamp. Si la cuenta se bloquea, cambia de rol, de persona o de contraseña, o se borra, la sesión no se renueva, igual que se corta el token de acceso.
 - **Se guarda solo el hash**: una copia de la base no permite usar las sesiones.
