@@ -75,7 +75,43 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | --- | --- |
 | Desarrollo (IIS Express) | `https://localhost:44340` |
 | Desarrollo (Kestrel) | `https://localhost:5001`, `http://localhost:5000` |
+| Instalado en la PC (Docker) | `http://localhost:8090` (el front y la API) |
 
 Al iniciar en desarrollo, el navegador abre **Swagger UI** (`/swagger`). Es anónimo, y desde ahí se hace el login (`POST /auth/login`) y se prueban las operaciones. La raíz de OData (`/simaveh`) exige sesión.
 
-**Sin definir**: el ambiente productivo (hosting y certificados). Para un front en otro dominio se configura `Cors:Origenes`, y detrás de un proxy inverso, `Proxy:Conocidos` o `Proxy:Redes` ([Configuración](#configuración)).
+**Sin definir**: el ambiente productivo en un servidor (hosting y certificados). Para un front en otro dominio se configura `Cors:Origenes`, y detrás de un proxy inverso, `Proxy:Conocidos` o `Proxy:Redes` ([Configuración](#configuración)).
+
+## Front servido por la API
+
+Si la carpeta `wwwroot` tiene el front compilado (`index.html`), la API lo sirve en su mismo origen, sin CORS ni proxy. Es lo que hace la versión instalada. En desarrollo no hay `wwwroot` y nada cambia: el front corre con `ng serve`.
+
+- Las rutas de las pantallas (`/`, `/marcas/1`) responden la página del front, sin sesión: la pantalla la resuelve el navegador, y los datos los sigue pidiendo con el token.
+- Las rutas de la API (`/simaveh`, `/auth`, `/version`, `/mantenimientos-proximos`, `/swagger`) y los contratos no cambian: una inexistente no responde la página del front. Una ruta nueva fuera de esos prefijos se agrega a `UriConstants.PrefijosApi` (hay un test que lo controla).
+- La página se revalida en cada carga, para que una actualización se vea enseguida.
+
+## Instalación en una PC
+
+SiMaVeh se instala como una aplicación de Windows con Docker Desktop. Los archivos están en `instalacion/`.
+
+| Contenedor (proyecto `simaveh-app`) | Qué hace |
+| --- | --- |
+| `app` | La API con el front, en `http://localhost:8090`. Solo se accede desde la misma PC, no desde la red. |
+| `postgres` | PostgreSQL 18, sin puerto hacia Windows. Los datos están en el volumen `simaveh-app-datos`. |
+| `backup` | El backup diario. |
+
+Es independiente de la base de desarrollo y de la suite e2e: tiene su propio volumen, su red y su puerto.
+
+- **Instalar o actualizar** (es el mismo comando, y conserva los datos): `powershell -ExecutionPolicy Bypass -File instalacion\instalar.ps1`. Instala lo commiteado en `main` de `simaveh` y `simaveh-ui`; con `-RamaApi` y `-RamaUi` se elige otra rama o un tag.
+- **Carpeta de la instalación**: `%USERPROFILE%\SiMaVeh`. Su `.env` tiene el puerto, la versión, la contraseña de la base y la clave JWT, que se generan al azar la primera vez. **No borrarlo**: sin la contraseña no se abre la base.
+- **Abrir**: el ícono "SiMaVeh" del escritorio o del menú Inicio abre una ventana propia (Edge en modo aplicación). Si Docker todavía no arrancó, lo inicia y espera hasta 3 minutos.
+- **Arranque con la PC**: los contenedores se levantan con Docker Desktop, que se inicia al entrar a la sesión de Windows si tiene activado "Start Docker Desktop when you sign in".
+- **Zona horaria**: Argentina (`ZONA_HORARIA` en el `.env`). Los próximos mantenimientos se calculan con la fecha local.
+- **Primera vez**: base limpia, con los datos iniciales y la cuenta `admin` / `admin`.
+
+### Backups
+
+- **Diario**: cuando el último tiene más de un día, mientras la PC está prendida. También se hace uno antes de cada actualización y de cada restauración.
+- Quedan en `%USERPROFILE%\SiMaVeh\backups` (se cambia con `CARPETA_BACKUPS` en el `.env`), los 14 últimos de cada tipo. Por defecto están en el mismo disco que la base: **no cubren una rotura del disco**.
+- **Restaurar**: `powershell -ExecutionPolicy Bypass -File %USERPROFILE%\SiMaVeh\restaurar.ps1 <archivo>`; sin archivo, muestra los que hay. Reemplaza todos los datos. Si el backup está dañado, la base actual no se toca.
+- Reiniciar la PC, actualizar o recrear los contenedores no borra los datos, tampoco `docker compose down -v`. Los borran un `docker volume rm simaveh-app-datos` o restablecer Docker Desktop de fábrica.
+- **Volver a una versión anterior**: poner esa `VERSION` en el `.env` y ejecutar `docker compose up -d` en la carpeta de la instalación. Si la versión nueva migró la base, además hay que restaurar el backup `antes-de-actualizar`.

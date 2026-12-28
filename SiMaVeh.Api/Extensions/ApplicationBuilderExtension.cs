@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.ErrorManagement.Middlewares;
 using SiMaVeh.Api.Operacion;
@@ -14,7 +16,7 @@ namespace SiMaVeh.Api.Extensions
     {
         /// <summary>
         /// Encabezados reenviados (si hay proxies configurados), redireccion a HTTPS (opcional), manejo de excepciones,
-        /// Swagger UI, ruteo, CORS (si hay origenes configurados), limite de pedidos, autenticacion, autorizacion y
+        /// Swagger UI, front (si esta compilado en wwwroot), ruteo, CORS (si hay origenes configurados), limite de pedidos, autenticacion, autorizacion y
         /// controllers, en ese orden.
         /// </summary>
         /// <remarks>
@@ -39,6 +41,7 @@ namespace SiMaVeh.Api.Extensions
 
             app.UseMiddleware<ResponseExceptionMiddleware>();
             app.ConfigurarSwaggerUI();
+            app.ServirFront();
             app.UseRouting();
             if (servicios.GetRequiredService<IOptions<OpcionesCors>>().Value.Habilitado)
             {
@@ -49,6 +52,35 @@ namespace SiMaVeh.Api.Extensions
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllers());
+        }
+
+        /// <summary>
+        /// Sirve el front desde wwwroot, sin sesion y en el mismo origen que la API. Sin la pagina del front (desarrollo,
+        /// tests), no hace nada.
+        /// </summary>
+        /// <remarks>
+        /// La pagina se revalida siempre, para que una actualizacion se vea enseguida; los demas archivos llevan un hash en
+        /// el nombre. Va antes del ruteo: los archivos no pasan por la autorizacion.
+        /// </remarks>
+        private static void ServirFront(this IApplicationBuilder app)
+        {
+            var archivos = app.ApplicationServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+            if (!archivos.GetFileInfo(UriConstants.PaginaFront).Exists)
+            {
+                return;
+            }
+
+            app.UseMiddleware<RutasFrontMiddleware>();
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                OnPrepareResponse = contexto =>
+                {
+                    if (contexto.File.Name == UriConstants.PaginaFront)
+                    {
+                        contexto.Context.Response.Headers[HeaderNames.CacheControl] = "no-cache";
+                    }
+                }
+            });
         }
 
         /// <summary>
