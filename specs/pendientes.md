@@ -14,11 +14,10 @@ Lo que está sin definir, sin probar o se sabe que no funciona como debería. Al
 
 - **Ampliar los datos iniciales en bases con datos propios**: los datos iniciales usan Ids fijos. Si ya hay registros cargados por la API en una de esas tablas, una migración que agregue datos puede chocar con sus Ids y la API no arrancaría. Antes de publicar una ampliación, hay que revisar los Ids usados en las bases existentes. Vale también para actualizar a la 0.13.0.
 - **Cuentas de rol Usuario sin vínculo** creadas antes de la etapa 2: funcionan, pero no ven datos propios hasta que un administrador las vincule.
-- **Rutas de log**: las rutas de los archivos de log son fijas de Windows (`c:\Logs\SiMaVeh`).
-- **Ambiente productivo**: sin definir hosting, CORS ni certificados. Tampoco cómo obtener la IP real del cliente detrás de un proxy (encabezados reenviados): sin eso, el límite de intentos de login sería común a todos los clientes.
+- **Ambiente productivo**: sin definir hosting ni certificados. La carpeta de logs, CORS y los proxies de confianza ya se configuran ([08](08-persistencia-y-operacion.md#configuración)).
 - **Paquetes con versión mayor nueva**, postergados con el [criterio de estabilidad](decisiones.md) del 2026-12-19:
   - Swashbuckle.AspNetCore.SwaggerUI 11 y Microsoft.OpenApi 3 (con Microsoft.OpenApi.OData 3.x): cuando se pase a .NET 11.
-  - Microsoft.AspNetCore.OData 9.7 o posterior: antes hay que resolver que ignora el `Id` en el cuerpo de un PATCH, que la API debe rechazar con 400.
+  - Microsoft.AspNetCore.OData 9.7 o posterior: la 9.7.1 cumple el criterio desde el 2027-02-17. Antes hay que resolver que ignora el `Id` en el cuerpo de un PATCH, que la API debe rechazar con 400. Probado el 2026-12-27: con la 9.7.1 (y `Microsoft.OData.Core` 8.4.4) solo fallan los dos tests de ese caso, porque el `Delta` descarta la clave y `GetChangedPropertyNames` ya no la ve; el contrato no cambia y la suite e2e pasa entera. Una solución que funciona con las dos versiones: rechazarla al leer el cuerpo, en `DeserializadorCuerpos.ApplyStructuralProperty`, cuando el recurso es un `IDelta` y la propiedad es clave del tipo.
 - **Búsquedas de texto sin distinguir mayúsculas**: con PostgreSQL, `$filter` distingue mayúsculas. **Sin definir** si se necesita una búsqueda insensible (por ejemplo, con `tolower` desde el front o con una collation en la base).
 
 ## Sin probar

@@ -41,7 +41,7 @@
 - Credenciales incorrectas, cuenta inexistente o bloqueada: siempre el mismo **401** "Usuario o contraseña incorrectos.", para no revelar cuál es el caso.
 - **Bloqueo por intentos**: 5 intentos fallidos seguidos bloquean la cuenta 5 minutos.
 - **Límite por IP**: como máximo 10 intentos de login por minuto desde la misma dirección IP (ventana fija, configurable con `LimiteLogin:Intentos` y `LimiteLogin:VentanaSegundos`). Al superarlo responde **429** "Demasiados intentos de inicio de sesión. Esperá un momento y volvé a intentar.", con el encabezado `Retry-After`, sin verificar las credenciales. Así nadie puede bloquear una cuenta (por ejemplo, la del administrador) repitiendo intentos fallidos sin límite, ni probar contraseñas contra muchas cuentas. Con una configuración inválida (valores menores o iguales a cero), la API no arranca.
-  - Detrás de un proxy, todos los pedidos llegan con la IP del proxy. **Sin definir** mientras no esté definido el hosting (ver [pendientes](pendientes.md)).
+  - Detrás de un proxy inverso, los pedidos llegan con la IP del proxy, así que el límite sería común a todos los clientes. Para evitarlo, el proxy se declara de confianza (`Proxy:Conocidos` o `Proxy:Redes`, ver [08](08-persistencia-y-operacion.md#configuración)): entonces cuenta la IP del cliente que informa `X-Forwarded-For`. Sin proxies configurados, ese encabezado se ignora.
 
 ### Cambio de contraseña propia
 

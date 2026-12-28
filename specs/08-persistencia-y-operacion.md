@@ -36,7 +36,7 @@ Antes de atender pedidos, la API:
 2. Aplica las migraciones pendientes de identidad.
 3. Crea los roles `Administrador` y `Usuario` si no existen.
 4. Crea la cuenta inicial `admin` / `admin` si no hay ningún administrador ([05](05-seguridad.md#cuenta-inicial)).
-5. Valida la configuración del token y la del límite de intentos de login. Sin una clave JWT válida, fuera de desarrollo, o con un límite inválido, la API no arranca.
+5. Valida la configuración del token, la del límite de intentos de login, la de CORS y la de los proxies. Sin una clave JWT válida, fuera de desarrollo, o con un valor inválido en las demás, la API no arranca.
 
 Con una base vacía, el primer arranque deja el sistema listo para usar.
 
@@ -51,13 +51,18 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 | `Jwt:DiasRefresco` | Vigencia del token de refresco sin uso, en días. Por defecto 7. Mayor que cero. | Opcional |
 | `AdministradorInicial:Usuario` / `:Password` | Por defecto `admin` / `admin` | Opcional |
 | `LimiteLogin:Intentos` / `:VentanaSegundos` | Intentos de login por IP en cada ventana. Por defecto 10 por cada 60 segundos ([05](05-seguridad.md#login)) | Opcional |
+| `Logs:Carpeta` | Carpeta de los archivos de log ([Logs](#logs)). Por defecto, `logs` junto a la API (hasta la 0.21.0, `c:\Logs\SiMaVeh`). | Opcional |
+| `Cors:Origenes` | Orígenes desde los que un navegador puede llamar a la API (esquema, host y puerto, sin barra final: `https://simaveh.ejemplo.com`). Vacía (por defecto), no hay CORS: el front se sirve desde el mismo origen o detrás de un proxy que los une. No se acepta `*`; un origen inválido impide arrancar. | Opcional. Es una lista: en variables de entorno, `Cors__Origenes__0`, `Cors__Origenes__1`, ... |
+| `Proxy:Conocidos` / `Proxy:Redes` | Proxies inversos de confianza: direcciones IP (`10.0.0.5`) y redes en notación CIDR (`10.0.0.0/8`). Solo de ellos se aceptan `X-Forwarded-For` (la IP del cliente, que usa el límite de intentos de login) y `X-Forwarded-Proto`. Vacías (por defecto), esos encabezados se ignoran. Un valor inválido impide arrancar. | Opcional. Listas, como `Cors:Origenes` |
 | `AvisosMantenimiento:KilometrosAnticipacion` / `:DiasAnticipacion` | Cuándo un mantenimiento pasa a estar "Próximo": faltan a lo sumo estos kilómetros o estos días. Por defecto 1000 y 30; no pueden ser negativos (si lo son, la API no arranca) ([02](02-dominio/mantenimiento.md#próximos-mantenimientos)) | Opcional |
 
 ## Logs
 
-- NLog, en dos destinos:
-  - `c:\Logs\SiMaVeh\SMV_LogFile.log`: los logs propios, de cualquier nivel, y los de Microsoft y System desde Info.
-  - `c:\Logs\SiMaVeh\SMV_OWN_LogFile.log`: lo mismo, sin el detalle informativo de Microsoft.
+- NLog, en dos destinos, dentro de la carpeta `Logs:Carpeta` (por defecto, `logs` junto a la API):
+  - `SMV_LogFile.log`: los logs propios, de cualquier nivel, y los de Microsoft y System desde Info.
+  - `SMV_OWN_LogFile.log`: lo mismo, sin el detalle informativo de Microsoft.
+  - Rotan por día a la subcarpeta `archives`, y se conservan 30 días.
+- El log interno de NLog (sus propios errores) va siempre a `logs/nlog-interno.txt` junto a la API: NLog se configura antes de leer la configuración de la aplicación.
 - Los logs Debug y Trace de Microsoft y System (por ejemplo, cada consulta de EF Core) se descartan.
 - El destino en la tabla `Log` de la base se quitó en la 0.11.0: dependía de un proveedor MySQL que no estaba instalado, y la tabla no la creaban las migraciones.
 - Al arrancar se registra la versión de la aplicación.
@@ -72,4 +77,4 @@ Con una base vacía, el primer arranque deja el sistema listo para usar.
 
 Al iniciar en desarrollo, el navegador abre **Swagger UI** (`/swagger`). Es anónimo, y desde ahí se hace el login (`POST /auth/login`) y se prueban las operaciones. La raíz de OData (`/simaveh`) exige sesión.
 
-**Sin definir**: el ambiente productivo (hosting, CORS para un front en otro dominio, certificados).
+**Sin definir**: el ambiente productivo (hosting y certificados). Para un front en otro dominio se configura `Cors:Origenes`, y detrás de un proxy inverso, `Proxy:Conocidos` o `Proxy:Redes` ([Configuración](#configuración)).
