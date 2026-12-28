@@ -45,7 +45,7 @@ namespace SiMaVeh.Api.Test
             {
                 var taller = new EntidadReparadora { Nombre = "Taller" };
                 var reparador = new Reparador { Nombre = "Rita", Apellido = "Reparadora", NumeroDocumento = "R1" };
-                var telReparador = new Telefono { Numero = 333 };
+                var telReparador = new Telefono { Numero = "333" };
                 reparador.Agregar(telReparador);
                 ctx.AddRange(taller, reparador);
 
@@ -53,9 +53,9 @@ namespace SiMaVeh.Api.Test
                 foreach (var (i, usuarioId) in new[] { (0, e.UsuarioAna), (1, e.UsuarioBeto) })
                 {
                     var usuario = await ctx.Usuarios.SingleAsync(u => u.Id == usuarioId, Ct);
-                    var tel = new Telefono { Numero = 100 + i };
+                    var tel = new Telefono { Numero = $"{100 + i}" };
                     usuario.Agregar(tel);
-                    var auto = new Automovil { Patente = $"P{i}", NumeroChasis = $"C{i}", AnioFabricacion = 2020 };
+                    var auto = new Automovil { Patente = $"AAA{i:000}", NumeroChasis = $"C{i}", AnioFabricacion = 2020 };
                     auto.Cambiar(usuario);
                     var service = new ServicioReparador { FechaInicio = DateTime.Today, FechaFin = DateTime.Today, KilometrajeVehiculo = 1000 };
                     service.Cambiar((Vehiculo)auto).Cambiar(taller);
@@ -197,9 +197,9 @@ namespace SiMaVeh.Api.Test
             using var _ = e.Host;
 
             Assert.Equal(HttpStatusCode.OK, (await e.Ana.GetAsync(Url($"Telefonos({e.TelReparador})"), Ct)).StatusCode);
-            Assert.Equal(HttpStatusCode.NotFound, (await e.Ana.PatchAsync(Url($"Telefonos({e.TelReparador})"), Json("{\"Numero\":999}"), Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await e.Ana.PatchAsync(Url($"Telefonos({e.TelReparador})"), Json("{\"Numero\":\"999\"}"), Ct)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await e.Ana.DeleteAsync(Url($"Telefonos({e.TelReparador})"), Ct)).StatusCode);
-            Assert.True((await e.Ana.PatchAsync(Url($"Telefonos({e.TelAna})"), Json("{\"Numero\":999}"), Ct)).IsSuccessStatusCode);
+            Assert.True((await e.Ana.PatchAsync(Url($"Telefonos({e.TelAna})"), Json("{\"Numero\":\"999\"}"), Ct)).IsSuccessStatusCode);
         }
 
         [Fact]
@@ -224,12 +224,12 @@ namespace SiMaVeh.Api.Test
             var e = await EscenarioAsync();
             using var _ = e.Host;
 
-            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json("{\"Patente\":\"NUEVA\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"Kilometraje\":0}"), Ct);
+            var respuesta = await e.Ana.PostAsync(Url("Automoviles"), Json("{\"Patente\":\"AB123CD\",\"NumeroChasis\":\"X1\",\"AnioFabricacion\":2021,\"Kilometraje\":0}"), Ct);
 
             Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
             Assert.Equal(2, (await IdsAsync(e.Ana, "Automoviles")).Length);
             var dueno = await e.Host.EnDominioAsync(async ctx =>
-                (await ctx.Automoviles.Include(a => a.Usuario).SingleAsync(a => a.Patente == "NUEVA", Ct)).Usuario.Id);
+                (await ctx.Automoviles.Include(a => a.Usuario).SingleAsync(a => a.Patente == "AB123CD", Ct)).Usuario.Id);
             Assert.Equal(e.UsuarioAna, dueno);
         }
 
@@ -240,7 +240,7 @@ namespace SiMaVeh.Api.Test
             using var _ = e.Host;
             var sinVinculo = await e.Host.ClienteConAsync(Roles.Usuario);
 
-            var respuesta = await sinVinculo.PostAsync(Url("Automoviles"), Json("{\"Patente\":\"X\",\"NumeroChasis\":\"X\",\"AnioFabricacion\":2021}"), Ct);
+            var respuesta = await sinVinculo.PostAsync(Url("Automoviles"), Json("{\"Patente\":\"AB123CE\",\"NumeroChasis\":\"X\",\"AnioFabricacion\":2021}"), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
         }
@@ -270,8 +270,8 @@ namespace SiMaVeh.Api.Test
             using var _ = e.Host;
 
             var mant = await e.Ana.PostAsync(Url($"ServiciosReparadores({e.ServiceAna})/Mantenimientos"), Json("{\"Accion\":\"Reemplazo\",\"MontoRecambio\":10}"), Ct);
-            var tel = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":12345}"), Ct);
-            var telAjeno = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioBeto})/Telefonos"), Json("{\"Numero\":12345}"), Ct);
+            var tel = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":\"12345\"}"), Ct);
+            var telAjeno = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioBeto})/Telefonos"), Json("{\"Numero\":\"12345\"}"), Ct);
 
             Assert.Equal(HttpStatusCode.Created, mant.StatusCode);
             Assert.Equal(HttpStatusCode.Created, tel.StatusCode);
@@ -286,7 +286,7 @@ namespace SiMaVeh.Api.Test
             var e = await EscenarioAsync();
             using var _ = e.Host;
 
-            var invalido = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":0}"), Ct);
+            var invalido = await e.Ana.PostAsync(Url($"Usuarios({e.UsuarioAna})/Telefonos"), Json("{\"Numero\":\"44-ABC\"}"), Ct);
 
             Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
         }

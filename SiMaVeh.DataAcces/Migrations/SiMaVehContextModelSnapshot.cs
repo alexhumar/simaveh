@@ -1720,11 +1720,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         new
                         {
                             CategoriaMarcaId = 6L,
-                            MarcaId = 268L
-                        },
-                        new
-                        {
-                            CategoriaMarcaId = 6L,
                             MarcaId = 269L
                         },
                         new
@@ -2096,11 +2091,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         {
                             CategoriaMarcaId = 6L,
                             MarcaId = 341L
-                        },
-                        new
-                        {
-                            CategoriaMarcaId = 6L,
-                            MarcaId = 342L
                         },
                         new
                         {
@@ -3020,6 +3010,11 @@ namespace SiMaVeh.DataAccess.Migrations
                         new
                         {
                             CategoriaMarcaId = 1L,
+                            MarcaId = 523L
+                        },
+                        new
+                        {
+                            CategoriaMarcaId = 6L,
                             MarcaId = 523L
                         },
                         new
@@ -101686,7 +101681,7 @@ namespace SiMaVeh.DataAccess.Migrations
                         {
                             Id = 229L,
                             CPA = "",
-                            Nombre = "Salazar Mouras ",
+                            Nombre = "Salazar Mouras",
                             PartidoId = 33L
                         },
                         new
@@ -104001,13 +103996,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 560L,
-                            CPA = "",
-                            Nombre = "Mar de Cobo",
-                            PartidoId = 80L
-                        },
-                        new
-                        {
                             Id = 561L,
                             CPA = "",
                             Nombre = "Santa Clara del Mar",
@@ -104039,13 +104027,6 @@ namespace SiMaVeh.DataAccess.Migrations
                             Id = 565L,
                             CPA = "",
                             Nombre = "Playa Dorada",
-                            PartidoId = 80L
-                        },
-                        new
-                        {
-                            Id = 566L,
-                            CPA = "",
-                            Nombre = "Santa Clara del Mar",
                             PartidoId = 80L
                         },
                         new
@@ -111645,13 +111626,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 1652L,
-                            CPA = "",
-                            Nombre = "Chuña Huasi",
-                            PartidoId = 213L
-                        },
-                        new
-                        {
                             Id = 1653L,
                             CPA = "",
                             Nombre = "Pozo Nuevo",
@@ -111820,13 +111794,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 1677L,
-                            CPA = "",
-                            Nombre = "Sinsacate",
-                            PartidoId = 215L
-                        },
-                        new
-                        {
                             Id = 1678L,
                             CPA = "",
                             Nombre = "Villa del Totoral",
@@ -111935,13 +111902,6 @@ namespace SiMaVeh.DataAccess.Migrations
                             Id = 1693L,
                             CPA = "",
                             Nombre = "San José de Las Salinas",
-                            PartidoId = 216L
-                        },
-                        new
-                        {
-                            Id = 1694L,
-                            CPA = "",
-                            Nombre = "San Pedro Norte",
                             PartidoId = 216L
                         },
                         new
@@ -113150,13 +113110,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 1867L,
-                            CPA = "",
-                            Nombre = "Sauce de Luna",
-                            PartidoId = 247L
-                        },
-                        new
-                        {
                             Id = 1868L,
                             CPA = "",
                             Nombre = "El Cimarrón",
@@ -113174,13 +113127,6 @@ namespace SiMaVeh.DataAccess.Migrations
                             Id = 1870L,
                             CPA = "",
                             Nombre = "Paso Duarte",
-                            PartidoId = 247L
-                        },
-                        new
-                        {
-                            Id = 1871L,
-                            CPA = "",
-                            Nombre = "Banderas",
                             PartidoId = 247L
                         },
                         new
@@ -117556,13 +117502,6 @@ namespace SiMaVeh.DataAccess.Migrations
                             Id = 2496L,
                             CPA = "",
                             Nombre = "Las Ventanitas",
-                            PartidoId = 319L
-                        },
-                        new
-                        {
-                            Id = 2497L,
-                            CPA = "",
-                            Nombre = "Villa Nidia",
                             PartidoId = 319L
                         },
                         new
@@ -123503,13 +123442,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 3346L,
-                            CPA = "",
-                            Nombre = "Colonia Gutiérrez",
-                            PartidoId = 425L
-                        },
-                        new
-                        {
                             Id = 3347L,
                             CPA = "",
                             Nombre = "Cañada Honda",
@@ -127139,13 +127071,6 @@ namespace SiMaVeh.DataAccess.Migrations
                             Id = 3865L,
                             CPA = "",
                             Nombre = "Blanca Pozo",
-                            PartidoId = 469L
-                        },
-                        new
-                        {
-                            Id = 3866L,
-                            CPA = "",
-                            Nombre = "Caloj",
                             PartidoId = 469L
                         },
                         new
@@ -134352,11 +134277,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         },
                         new
                         {
-                            Id = 268L,
-                            Nombre = "LAUBER"
-                        },
-                        new
-                        {
                             Id = 269L,
                             Nombre = "LEMFORDER"
                         },
@@ -134719,11 +134639,6 @@ namespace SiMaVeh.DataAccess.Migrations
                         {
                             Id = 341L,
                             Nombre = "TEDGUM"
-                        },
-                        new
-                        {
-                            Id = 342L,
-                            Nombre = "TESLA"
                         },
                         new
                         {
@@ -147840,8 +147755,8 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int>("Numero")
-                        .HasColumnType("integer");
+                    b.Property<string>("Numero")
+                        .HasColumnType("text");
 
                     b.Property<long?>("PersonaId")
                         .HasColumnType("bigint");
@@ -149148,7 +149063,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Localidad", "Localidad")
                         .WithMany()
-                        .HasForeignKey("LocalidadId");
+                        .HasForeignKey("LocalidadId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Localidad");
                 });
@@ -149157,11 +149073,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Direccion", "Direccion")
                         .WithMany()
-                        .HasForeignKey("DireccionId");
+                        .HasForeignKey("DireccionId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.TipoEntidadReparadora", "TipoEntidadReparadora")
                         .WithMany()
-                        .HasForeignKey("TipoEntidadReparadoraId");
+                        .HasForeignKey("TipoEntidadReparadoraId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Direccion");
 
@@ -149172,11 +149090,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Marca", "Marca")
                         .WithMany()
-                        .HasForeignKey("MarcaId");
+                        .HasForeignKey("MarcaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.TipoFuenteEnergia", "TipoFuenteEnergia")
                         .WithMany()
-                        .HasForeignKey("TipoFuenteEnergiaId");
+                        .HasForeignKey("TipoFuenteEnergiaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Marca");
 
@@ -149187,7 +149107,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Marca", "Marca")
                         .WithMany()
-                        .HasForeignKey("MarcaId");
+                        .HasForeignKey("MarcaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Marca");
                 });
@@ -149196,7 +149117,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Partido", "Partido")
                         .WithMany("Localidades")
-                        .HasForeignKey("PartidoId");
+                        .HasForeignKey("PartidoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Partido");
                 });
@@ -149205,19 +149127,23 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Moneda", "MonedaMontoRecambio")
                         .WithMany()
-                        .HasForeignKey("MonedaMontoRecambioId");
+                        .HasForeignKey("MonedaMontoRecambioId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Recambio", "Recambio")
                         .WithMany()
-                        .HasForeignKey("RecambioId");
+                        .HasForeignKey("RecambioId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Reparador", "Reparador")
                         .WithMany()
-                        .HasForeignKey("ReparadorId");
+                        .HasForeignKey("ReparadorId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.ServicioReparador", "ServicioReparador")
                         .WithMany("Mantenimientos")
-                        .HasForeignKey("ServicioReparadorId");
+                        .HasForeignKey("ServicioReparadorId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("MonedaMontoRecambio");
 
@@ -149232,15 +149158,18 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.EquipamientoAirbags", "Airbags")
                         .WithMany()
-                        .HasForeignKey("AirbagsId");
+                        .HasForeignKey("AirbagsId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.GrupoModelo", "GrupoModelo")
                         .WithMany()
-                        .HasForeignKey("GrupoModeloId");
+                        .HasForeignKey("GrupoModeloId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.TipoFuenteEnergia", "TipoFuenteEnergia")
                         .WithMany()
-                        .HasForeignKey("TipoFuenteEnergiaId");
+                        .HasForeignKey("TipoFuenteEnergiaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Airbags");
 
@@ -149253,7 +149182,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Marca", "Marca")
                         .WithMany()
-                        .HasForeignKey("MarcaId");
+                        .HasForeignKey("MarcaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Marca");
                 });
@@ -149262,7 +149192,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Provincia", "Provincia")
                         .WithMany("Partidos")
-                        .HasForeignKey("ProvinciaId");
+                        .HasForeignKey("ProvinciaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Provincia");
                 });
@@ -149271,11 +149202,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.ModeloVehiculo", "ModeloVehiculo")
                         .WithMany()
-                        .HasForeignKey("ModeloVehiculoId");
+                        .HasForeignKey("ModeloVehiculoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Repuesto", "Repuesto")
                         .WithMany("PeriodicidadesMantenimiento")
-                        .HasForeignKey("RepuestoId");
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("ModeloVehiculo");
 
@@ -149286,7 +149219,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.TipoDocumento", "TipoDocumento")
                         .WithMany()
-                        .HasForeignKey("TipoDocumentoId");
+                        .HasForeignKey("TipoDocumentoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("TipoDocumento");
                 });
@@ -149295,7 +149229,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Neumatico", "Neumatico")
                         .WithMany()
-                        .HasForeignKey("NeumaticoId");
+                        .HasForeignKey("NeumaticoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Neumatico");
                 });
@@ -149304,7 +149239,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Pais", "Pais")
                         .WithMany("Provincias")
-                        .HasForeignKey("PaisId");
+                        .HasForeignKey("PaisId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Pais");
                 });
@@ -149313,7 +149249,8 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Marca", "Marca")
                         .WithMany()
-                        .HasForeignKey("MarcaId");
+                        .HasForeignKey("MarcaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Marca");
                 });
@@ -149322,15 +149259,18 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.EntidadReparadora", "EntidadReparadora")
                         .WithMany("ServiciosReparadores")
-                        .HasForeignKey("EntidadReparadoraId");
+                        .HasForeignKey("EntidadReparadoraId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Moneda", "MonedaMontoManoObra")
                         .WithMany()
-                        .HasForeignKey("MonedaMontoManoObraId");
+                        .HasForeignKey("MonedaMontoManoObraId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Vehiculo", "Vehiculo")
                         .WithMany("ServiciosReparadores")
-                        .HasForeignKey("VehiculoId");
+                        .HasForeignKey("VehiculoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("EntidadReparadora");
 
@@ -149343,11 +149283,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Persona", "Persona")
                         .WithMany("Telefonos")
-                        .HasForeignKey("PersonaId");
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.TipoTelefono", "TipoTelefono")
                         .WithMany()
-                        .HasForeignKey("TipoTelefonoId");
+                        .HasForeignKey("TipoTelefonoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("Persona");
 
@@ -149358,11 +149300,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.Moneda", "MonedaDestino")
                         .WithMany()
-                        .HasForeignKey("MonedaDestinoId");
+                        .HasForeignKey("MonedaDestinoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Moneda", "MonedaOrigen")
                         .WithMany()
-                        .HasForeignKey("MonedaOrigenId");
+                        .HasForeignKey("MonedaOrigenId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("MonedaDestino");
 
@@ -149373,11 +149317,13 @@ namespace SiMaVeh.DataAccess.Migrations
                 {
                     b.HasOne("SiMaVeh.Domain.Models.ModeloVehiculo", "ModeloVehiculo")
                         .WithMany()
-                        .HasForeignKey("ModeloVehiculoId");
+                        .HasForeignKey("ModeloVehiculoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.HasOne("SiMaVeh.Domain.Models.Usuario", "Usuario")
                         .WithMany("Vehiculos")
-                        .HasForeignKey("UsuarioId");
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("ModeloVehiculo");
 
@@ -149421,7 +149367,8 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     b.HasOne("SiMaVeh.Domain.Models.TargetMantenimiento", "TargetMantenimiento")
                         .WithMany()
-                        .HasForeignKey("TargetMantenimientoId");
+                        .HasForeignKey("TargetMantenimientoId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("TargetMantenimiento");
                 });
@@ -149454,7 +149401,8 @@ namespace SiMaVeh.DataAccess.Migrations
 
                     b.HasOne("SiMaVeh.Domain.Models.UbicacionPieza", "UbicacionPieza")
                         .WithMany()
-                        .HasForeignKey("UbicacionPiezaId");
+                        .HasForeignKey("UbicacionPiezaId")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
 
                     b.Navigation("UbicacionPieza");
                 });

@@ -27,6 +27,7 @@ namespace SiMaVeh.Api.Contrato
         private const string EsquemaSolicitudLogin = "SolicitudLogin";
         private const string EsquemaRespuestaLogin = "RespuestaLogin";
         private const string EsquemaCambioPassword = "SolicitudCambioPassword";
+        private const string EsquemaRefresco = "SolicitudRefresco";
         private const string EsquemaAltaCuenta = "SolicitudAltaCuenta";
         private const string EsquemaModificacionCuenta = "SolicitudModificacionCuenta";
         private const string EsquemaRestablecerPassword = "SolicitudRestablecerPassword";
@@ -44,7 +45,7 @@ namespace SiMaVeh.Api.Contrato
             {
                 Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
                 OperationId = "Auth.Login",
-                Summary = "Inicia sesion y devuelve un token JWT.",
+                Summary = "Inicia sesion: devuelve el token de acceso (JWT) y el de refresco.",
                 RequestBody = Cuerpo(EsquemaSolicitudLogin),
                 Responses = new OpenApiResponses
                 {
@@ -67,7 +68,7 @@ namespace SiMaVeh.Api.Contrato
             {
                 Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
                 OperationId = "Auth.CambiarPassword",
-                Summary = "Cambia la contrasena de la cuenta actual y devuelve un token nuevo (el anterior deja de valer).",
+                Summary = "Cambia la contrasena de la cuenta actual y devuelve una sesion nueva (los tokens anteriores, de acceso y de refresco, dejan de valer).",
                 RequestBody = Cuerpo(EsquemaCambioPassword),
                 Responses = new OpenApiResponses
                 {
@@ -75,6 +76,30 @@ namespace SiMaVeh.Api.Contrato
                     ["400"] = Json("Contrasena actual incorrecta o la nueva no cumple la politica.", Ref(EsquemaMensajes))
                 }
             }));
+
+            documento.Paths[$"{Auth}/{UriConstants.AuthRefrescar}"] = Item(HttpMethod.Post, new OpenApiOperation
+            {
+                Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
+                OperationId = "Auth.Refrescar",
+                Summary = "Renueva la sesion con el token de refresco: devuelve tokens nuevos (el de refresco presentado deja de valer).",
+                Description = "Cada token de refresco se canjea una sola vez. Presentar uno ya canjeado corta la sesion, salvo apenas despues del canje (dos pestañas a la vez).",
+                RequestBody = Cuerpo(EsquemaRefresco),
+                Responses = new OpenApiResponses
+                {
+                    ["200"] = Json("Sesion renovada.", Ref(EsquemaRespuestaLogin)),
+                    ["400"] = Json("Falta el token de refresco.", Ref(EsquemaMensajes)),
+                    ["401"] = Json("El token de refresco no vale: vencio, se revoco o ya se canjeo, o la cuenta cambio (contrasena, rol, bloqueo).", Ref(EsquemaMensajes))
+                }
+            });
+
+            documento.Paths[$"{Auth}/{UriConstants.AuthCerrarSesion}"] = Item(HttpMethod.Post, new OpenApiOperation
+            {
+                Tags = new HashSet<OpenApiTagReference> { new(TagAuth) },
+                OperationId = "Auth.CerrarSesion",
+                Summary = "Cierra la sesion: el token de refresco deja de valer.",
+                RequestBody = Cuerpo(EsquemaRefresco),
+                Responses = new OpenApiResponses { ["204"] = new OpenApiResponse { Description = "Sesion cerrada (tambien si el token no existia)." } }
+            });
 
             var cuentas = new OpenApiPathItem { Operations = [] };
             cuentas.Operations[HttpMethod.Get] = Administrador(new OpenApiOperation
@@ -182,10 +207,14 @@ namespace SiMaVeh.Api.Contrato
 
             esquemas[EsquemaRespuestaLogin] = Objeto(new()
             {
-                ["token"] = Texto(),
+                ["token"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Token de acceso (JWT), para Authorization: Bearer." },
                 ["expiraEn"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
+                ["tokenRefresco"] = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Token de refresco, para POST /auth/refrescar y /auth/cerrar-sesion. Se canjea una sola vez." },
+                ["tokenRefrescoExpiraEn"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" },
                 ["cuenta"] = Ref(EsquemaCuenta)
-            }, "token", "expiraEn", "cuenta");
+            }, "token", "expiraEn", "tokenRefresco", "tokenRefrescoExpiraEn", "cuenta");
+
+            esquemas[EsquemaRefresco] = Objeto(new() { ["tokenRefresco"] = Texto() }, "tokenRefresco");
 
             esquemas[EsquemaCambioPassword] = Objeto(new() { ["passwordActual"] = Texto(), ["passwordNueva"] = Texto() }, "passwordActual", "passwordNueva");
 

@@ -14,7 +14,7 @@ Una cuenta de rol Usuario está vinculada a una persona (entidad `Usuario`). Esa
 | Tipo | Entidades | Quién escribe |
 | --- | --- | --- |
 | **Propias del usuario** | Automoviles, ServiciosReparadores, Mantenimientos, Telefonos (de usuarios), Usuarios (el propio) | Administrador y el Usuario dueño |
-| **Compartidas** | Todas las demás: catálogos, marcas, modelos, repuestos, geografía, monedas, talleres, reparadores | Solo Administrador |
+| **Compartidas** | Todas las demás: catálogos, marcas, modelos, repuestos, geografía, monedas, talleres, reparadores | Solo Administrador (salvo los catálogos calculados, de solo lectura) |
 
 La clasificación la confirmó el usuario al planificar los roles. Ver [decisiones](decisiones.md).
 
@@ -29,12 +29,14 @@ La **lectura** está permitida a cualquier cuenta con sesión. Qué registros ve
 | Mantenimientos | Administrador | `ServiciosReparadores(k)/Mantenimientos`: Administrador, Usuario | Administrador, Usuario | Administrador, Usuario |
 | Telefonos | Administrador | `Usuarios(k)/Telefonos`: Administrador, Usuario | Administrador, Usuario | Administrador, Usuario |
 | Usuarios | Administrador | — | Administrador, Usuario | Administrador |
+| EquipamientosAirbags, UbicacionesPieza | — | — | — | — |
 | Todas las demás | Administrador | — | Administrador | Administrador |
 
 (*) Cuando un Usuario crea un automóvil, **la API lo asigna como dueño** automáticamente. Si la cuenta no tiene persona vinculada, el alta se rechaza: 400 "La cuenta no está vinculada a un Usuario: pedile a un administrador que la vincule."
 
 - Si el rol no puede hacer la operación: **403**.
-- Las operaciones `$ref` cuentan como **modificación de la entidad que contiene la relación**. Por ejemplo, asignar la entidad reparadora de un servicio (`PUT /ServiciosReparadores(k)/EntidadReparadora/$ref`) es modificar el servicio.
+- `EquipamientosAirbags` y `UbicacionesPieza` son **de solo lectura** para todos: son catálogos calculados y la base trae todas las combinaciones. Se asignan a los modelos y las piezas, que sí se modifican. En el contrato, sus escrituras declaran `x-simaveh-roles: []`.
+- Las operaciones `$ref` cuentan como **modificación de la entidad que contiene la relación**, igual que los enlaces del cuerpo (`Navegacion@odata.bind`) cuentan como parte del alta o la edición. Por ejemplo, asignar la entidad reparadora de un servicio (`PUT /ServiciosReparadores(k)/EntidadReparadora/$ref`) es modificar el servicio.
 - Cualquier combinación que no figure en la tabla queda solo para el Administrador.
 - La matriz se publica en el contrato (`x-simaveh-roles`, ver [04](04-api-odata.md#contrato-openapi)).
 
@@ -59,7 +61,7 @@ Para el rol Usuario, los datos se filtran por dueño **en todas las formas de ac
 Consecuencias que vale la pena explicitar:
 
 - En un taller (`EntidadesReparadoras(k)/ServiciosReparadores` o `$expand`), el Usuario ve **solo sus propios** servicios en ese taller.
-- No puede asignar como dueño de su automóvil a otro Usuario, ni pasar un teléfono a otra persona. Los `$ref` hacia personas solo aceptan su propio Usuario.
+- No puede asignar como dueño de su automóvil a otro Usuario, ni pasar un teléfono a otra persona. Los `$ref` y los enlaces del cuerpo hacia personas solo aceptan su propio Usuario, y un enlace a un dato ajeno (por ejemplo, el automóvil de otro en un servicio) responde 400 como si no existiera.
 - No puede asignar el vehículo de otro a su servicio: el vehículo ajeno "no existe" (404).
 - No puede tomar el teléfono de un reparador y agregarlo a su perfil.
 - Cada pedido se evalúa con la cuenta del token: si un administrador cambia la persona vinculada, la sesión se corta y el próximo ingreso ya usa la nueva ([05](05-seguridad.md#vigencia-de-la-sesión-security-stamp)).

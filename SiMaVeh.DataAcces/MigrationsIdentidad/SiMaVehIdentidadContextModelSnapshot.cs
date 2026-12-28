@@ -17,7 +17,7 @@ namespace SiMaVeh.DataAccess.MigrationsIdentidad
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -230,6 +230,59 @@ namespace SiMaVeh.DataAccess.MigrationsIdentidad
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("SiMaVeh.DataAccess.Model.Identidad.SesionRefresco", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("CuentaId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("ExpiraEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Familia")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("HashToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ReemplazadaEn")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("ReemplazadaPorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("RevocadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SelloCuenta")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CuentaId");
+
+                    b.HasIndex("Familia");
+
+                    b.HasIndex("HashToken")
+                        .IsUnique();
+
+                    b.HasIndex("ReemplazadaPorId");
+
+                    b.ToTable("SesionesRefresco", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<long>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<long>", null)
@@ -279,6 +332,22 @@ namespace SiMaVeh.DataAccess.MigrationsIdentidad
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SiMaVeh.DataAccess.Model.Identidad.SesionRefresco", b =>
+                {
+                    b.HasOne("SiMaVeh.DataAccess.Model.Identidad.Cuenta", null)
+                        .WithMany()
+                        .HasForeignKey("CuentaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SiMaVeh.DataAccess.Model.Identidad.SesionRefresco", "ReemplazadaPor")
+                        .WithMany()
+                        .HasForeignKey("ReemplazadaPorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReemplazadaPor");
                 });
 #pragma warning restore 612, 618
         }

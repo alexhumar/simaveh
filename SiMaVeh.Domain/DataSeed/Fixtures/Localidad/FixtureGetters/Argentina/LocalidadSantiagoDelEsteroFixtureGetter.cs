@@ -89,7 +89,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(3863, LocalidadSantiagoDelEstero.TacoAtun),
                 datosEntidadBuilder.Build(3864, LocalidadSantiagoDelEstero.SanJose),
                 datosEntidadBuilder.Build(3865, LocalidadSantiagoDelEstero.BlancaPozo),
-                datosEntidadBuilder.Build(3866, LocalidadSantiagoDelEstero.Caloj),
                 datosEntidadBuilder.Build(3867, LocalidadSantiagoDelEstero.CampoAlegre),
                 datosEntidadBuilder.Build(3868, LocalidadSantiagoDelEstero.ColoniaAlcira),
                 datosEntidadBuilder.Build(3869, LocalidadSantiagoDelEstero.ColoniaIsla),

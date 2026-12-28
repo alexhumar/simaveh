@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.ErrorManagement.Middlewares;
+using SiMaVeh.Api.Operacion;
 
 namespace SiMaVeh.Api.Extensions
 {
@@ -10,16 +13,38 @@ namespace SiMaVeh.Api.Extensions
     public static class ApplicationBuilderExtension
     {
         /// <summary>
-        /// Manejo de excepciones, Swagger UI, ruteo, limite de pedidos, autenticacion, autorizacion y controllers, en ese orden.
+        /// Encabezados reenviados (si hay proxies configurados), redireccion a HTTPS (opcional), manejo de excepciones,
+        /// Swagger UI, ruteo, CORS (si hay origenes configurados), limite de pedidos, autenticacion, autorizacion y
+        /// controllers, en ese orden.
         /// </summary>
         /// <remarks>
-        /// El limitador va despues del ruteo porque sus politicas se asignan por endpoint ([EnableRateLimiting]).
+        /// Los encabezados reenviados van primero: la IP y el esquema del cliente los usan la redireccion y el limitador.
+        /// CORS va antes del limitador y de la autenticacion, asi la consulta previa (preflight) del navegador se responde
+        /// sin sesion. El limitador va despues del ruteo porque sus politicas se asignan por endpoint ([EnableRateLimiting]).
         /// </remarks>
-        public static void UsarPipelineApi(this IApplicationBuilder app)
+        /// <param name="app">Aplicacion.</param>
+        /// <param name="redirigirHttps">Redirigir a HTTPS (Program); el host de pruebas no lo hace.</param>
+        public static void UsarPipelineApi(this IApplicationBuilder app, bool redirigirHttps = false)
         {
+            var servicios = app.ApplicationServices;
+            if (servicios.GetRequiredService<IOptions<OpcionesProxy>>().Value.Habilitado)
+            {
+                app.UseForwardedHeaders();
+            }
+
+            if (redirigirHttps)
+            {
+                app.UseHttpsRedirection();
+            }
+
             app.UseMiddleware<ResponseExceptionMiddleware>();
             app.ConfigurarSwaggerUI();
             app.UseRouting();
+            if (servicios.GetRequiredService<IOptions<OpcionesCors>>().Value.Habilitado)
+            {
+                app.UseCors();
+            }
+
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

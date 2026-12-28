@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Microsoft.OpenApi.Reader;
 using SiMaVeh.Api.Constants;
+using SiMaVeh.Domain.Validators;
 using SiMaVeh.Api.Contrato.Interfaces;
 using SiMaVeh.Api.Controllers;
 using SiMaVeh.Api.Test.Helpers;
@@ -174,7 +175,7 @@ namespace SiMaVeh.Api.Test
             var nombre = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre", HttpMethod.Get);
             var valor = Operacion($"{Prefijo}/Provincias({{Id}})/Nombre/$value", HttpMethod.Get);
 
-            Assert.Equal("SiMaVeh.Domain.Models.Provincia", ContratoFixture.IdReferencia(put.RequestBody.Content["application/json"].Schema));
+            Assert.Equal("SiMaVeh.Domain.Models.ProvinciaEscritura", ContratoFixture.IdReferencia(put.RequestBody.Content["application/json"].Schema));
             Assert.Contains("204", put.Responses.Keys);
             Assert.Equal(JsonSchemaType.String, nombre.Responses["200"].Content["application/json"].Schema.Properties["value"].Type & ~JsonSchemaType.Null);
             Assert.Contains("text/plain", valor.Responses["200"].Content.Keys);
@@ -263,6 +264,16 @@ namespace SiMaVeh.Api.Test
         }
 
         [Fact]
+        public void Contrato_ElBorradoDeUnaEntidadDeclaraEl409ConLaListaDeMensajes()
+        {
+            var borrar = Operacion($"{Prefijo}/Marcas({{Id}})", HttpMethod.Delete);
+            var quitarRef = Operacion($"{Prefijo}/Marcas({{Id}})/{{navigationProperty}}({{IdRelacionado}})/$ref", HttpMethod.Delete);
+
+            Assert.Equal("ErroresValidacion", ContratoFixture.IdReferencia(borrar.Responses["409"].Content["application/json"].Schema));
+            Assert.DoesNotContain("409", quitarRef.Responses.Keys);
+        }
+
+        [Fact]
         public void Contrato_LaRespuestaDeErrorPorDefectoEsLaListaDeMensajes()
         {
             //El error de OData ({ "error": { ... } }) no lo responde la API: 409 y 500 son la lista de mensajes.
@@ -294,6 +305,42 @@ namespace SiMaVeh.Api.Test
                 .Select(o => o.Nombre);
 
             Assert.Empty(opcionales);
+        }
+
+        [Theory]
+        [InlineData("/Provincias", "POST", "Provincia")]
+        [InlineData("/Provincias({Id})", "PATCH", "Provincia")]
+        [InlineData("/Provincias({Id})", "PUT", "Provincia")]
+        [InlineData("/Automoviles", "POST", "Automovil")]
+        [InlineData("/Automoviles({Id})/ServiciosReparadores", "POST", "ServicioReparador")]
+        public void Contrato_AltasYEdiciones_UsanElEsquemaDeEscritura(string path, string metodo, string tipo)
+        {
+            var cuerpo = Operacion(Prefijo + path, HttpMethod.Parse(metodo)).RequestBody.Content["application/json"].Schema;
+
+            Assert.Equal($"SiMaVeh.Domain.Models.{tipo}Escritura", ContratoFixture.IdReferencia(cuerpo));
+        }
+
+        [Fact]
+        public void Contrato_EsquemaDeEscritura_EsLaEntidadMasUnEnlacePorRelacionSimple()
+        {
+            //Las heredadas incluidas (Automovil: las de Vehiculo); las colecciones no van en el cuerpo.
+            var escritura = Documento.Components.Schemas["SiMaVeh.Domain.Models.AutomovilEscritura"];
+
+            Assert.Equal("SiMaVeh.Domain.Models.Automovil", ContratoFixture.IdReferencia(escritura.AllOf[0]));
+            var enlaces = escritura.AllOf[1].Properties;
+            Assert.Equal(["ModeloVehiculo@odata.bind", "Usuario@odata.bind"], enlaces.Keys);
+            Assert.All(enlaces.Values, e => Assert.Equal((JsonSchemaType.String, "uri"), (e.Type, e.Format)));
+            Assert.Empty(escritura.AllOf[1].Required ?? new HashSet<string>());
+        }
+
+        [Fact]
+        public void Contrato_EntidadesSinRelacionesSimples_UsanSuEsquema()
+        {
+            var cuerpo = Operacion($"{Prefijo}/Marcas", HttpMethod.Post).RequestBody.Content["application/json"].Schema;
+
+            Assert.Equal("SiMaVeh.Domain.Models.Marca", ContratoFixture.IdReferencia(cuerpo));
+            Assert.DoesNotContain("SiMaVeh.Domain.Models.MarcaEscritura", Documento.Components.Schemas.Keys);
+            Assert.DoesNotContain("SiMaVeh.Domain.Models.VehiculoEscritura", Documento.Components.Schemas.Keys);
         }
 
         [Fact]
@@ -434,6 +481,52 @@ namespace SiMaVeh.Api.Test
 
             Assert.Equal(100, descripcion.GetProperty("maxLength").GetInt32());
             Assert.True(descripcion.GetProperty("nullable").GetBoolean());
+        }
+
+        [Theory]
+        [InlineData("Automovil", "Patente", ValidadorAutomovil.PatronPatente, ValidadorAutomovil.MensajePatente)]
+        [InlineData("Localidad", "CPA", ValidadorLocalidad.PatronCPA, ValidadorLocalidad.MensajeCPA)]
+        [InlineData("Moneda", "Id", ValidadorMoneda.PatronCodigo, ValidadorMoneda.MensajeCodigo)]
+        [InlineData("Telefono", "Numero", ValidadorTelefono.PatronNumero, ValidadorTelefono.MensajeNumero)]
+        public void Contrato_Formato_EsUnPatternConSuMensaje(string tipo, string nombre, string patron, string mensaje)
+        {
+            var propiedad = Propiedad(tipo, nombre);
+
+            Assert.Equal(patron, propiedad.GetProperty("pattern").GetString());
+            Assert.Equal(mensaje, propiedad.GetProperty(ExtensionesContrato.MensajePatron).GetString());
+        }
+
+        [Theory]
+        [InlineData("Automovil", "Patente", true)]
+        [InlineData("Localidad", "CPA", true)]
+        [InlineData("Moneda", "Id", true)]
+        [InlineData("Telefono", "Numero", false)]
+        [InlineData("Marca", "Nombre", false)]
+        public void Contrato_PropiedadesQueSeGuardanEnMayusculas_EstanMarcadas(string tipo, string nombre, bool enMayusculas)
+        {
+            var marcada = Propiedad(tipo, nombre).TryGetProperty(ExtensionesContrato.Mayusculas, out var valor) && valor.GetBoolean();
+
+            Assert.Equal(enMayusculas, marcada);
+        }
+
+        [Fact]
+        public void Contrato_TelefonoEsTextoObligatorioDeHasta20Caracteres()
+        {
+            var numero = Propiedad("Telefono", "Numero");
+
+            Assert.Equal("string", numero.GetProperty("type").GetString());
+            Assert.Equal(20, numero.GetProperty("maxLength").GetInt32());
+            Assert.Equal(1, numero.GetProperty("minLength").GetInt32());
+            Assert.False(numero.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean());
+        }
+
+        [Fact]
+        public void Contrato_FormatoQueDependeDeOtraEntidad_NoSePublica()
+        {
+            //El formato del DNI depende del tipo de documento (regla condicional): solo lo controla la API.
+            Assert.False(Propiedad("Persona", "NumeroDocumento").TryGetProperty("pattern", out _));
+            //El codigo postal es opcional.
+            Assert.True(Propiedad("Localidad", "CPA").GetProperty("nullable").GetBoolean());
         }
 
         [Fact]

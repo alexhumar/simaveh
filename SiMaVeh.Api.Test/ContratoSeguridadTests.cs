@@ -61,6 +61,9 @@ namespace SiMaVeh.Api.Test
         {
             Assert.False(RequiereBearer(Operacion("/auth/login", HttpMethod.Post)));
             Assert.False(RequiereBearer(Operacion("/version", HttpMethod.Get)));
+            //Se usan con el token de acceso ya vencido.
+            Assert.False(RequiereBearer(Operacion("/auth/refrescar", HttpMethod.Post)));
+            Assert.False(RequiereBearer(Operacion("/auth/cerrar-sesion", HttpMethod.Post)));
         }
 
         [Fact]
@@ -94,6 +97,26 @@ namespace SiMaVeh.Api.Test
             Assert.True(operacion.Responses.ContainsKey("403"));
         }
 
+        [Theory]
+        [InlineData(EntitySet.EquipamientoAirbag)]
+        [InlineData(EntitySet.UbicacionPieza)]
+        public void CatalogosCalculados_NingunRolEscribe(string conjunto)
+        {
+            //Solo lectura (decision del 2026-12-26): las escrituras declaran la lista de roles vacia, y el front no las ofrece.
+            var escrituras = Documento.Paths
+                .Where(p => p.Key == $"{Prefijo}/{conjunto}" || p.Key.StartsWith($"{Prefijo}/{conjunto}("))
+                .SelectMany(p => p.Value.Operations.Where(o => o.Key != HttpMethod.Get).Select(o => (Path: p.Key, Metodo: o.Key, Operacion: o.Value)))
+                .ToList();
+
+            Assert.NotEmpty(escrituras);
+            foreach (var (path, metodo, operacion) in escrituras)
+            {
+                Assert.True(operacion.Extensions?.ContainsKey(ExtensionesContrato.Roles) == true, $"{metodo} {path} no declara roles");
+                Assert.Empty(Roles(operacion));
+                Assert.True(operacion.Responses.ContainsKey("403"), $"{metodo} {path} no documenta el 403");
+            }
+        }
+
         [Fact]
         public void Cuentas_SoloAdministrador()
         {
@@ -115,6 +138,19 @@ namespace SiMaVeh.Api.Test
             Assert.Equal(["bloqueada", "debeCambiarPassword", "email", "id", "roles", "usuario", "usuarioId"], cuenta.Properties.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.Equal(["Administrador", "Usuario"], cuenta.Properties["roles"].Items.Enum.Select(s => s.GetValue<string>()));
             Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(Operacion("/auth/login", HttpMethod.Post).Responses["200"].Content["application/json"].Schema));
+        }
+
+        [Fact]
+        public void RespuestaLogin_IncluyeElTokenDeRefresco_YRefrescarLaDevuelve()
+        {
+            var respuesta = Documento.Components.Schemas["RespuestaLogin"];
+            var refrescar = Operacion("/auth/refrescar", HttpMethod.Post);
+
+            Assert.Equal(["cuenta", "expiraEn", "token", "tokenRefresco", "tokenRefrescoExpiraEn"], respuesta.Required.OrderBy(k => k, StringComparer.Ordinal));
+            Assert.Equal("SolicitudRefresco", ContratoFixture.IdReferencia(refrescar.RequestBody.Content["application/json"].Schema));
+            Assert.Equal("RespuestaLogin", ContratoFixture.IdReferencia(refrescar.Responses["200"].Content["application/json"].Schema));
+            Assert.Contains("401", refrescar.Responses.Keys);
+            Assert.Equal(["204"], Operacion("/auth/cerrar-sesion", HttpMethod.Post).Responses.Keys);
         }
 
         [Fact]
@@ -215,7 +251,8 @@ namespace SiMaVeh.Api.Test
         {
             var operacion = Operacion(Prefijo + path, HttpMethod.Post);
 
-            Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.RequestBody.Content["application/json"].Schema));
+            //El cuerpo es el de escritura: las demas relaciones simples van como enlaces (la del padre la fija la ruta).
+            Assert.EndsWith(tipo + "Escritura", ContratoFixture.IdReferencia(operacion.RequestBody.Content["application/json"].Schema));
             Assert.EndsWith(tipo, ContratoFixture.IdReferencia(operacion.Responses["201"].Content["application/json"].Schema));
             Assert.True(operacion.Responses.ContainsKey("404"));
         }

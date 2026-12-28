@@ -36,8 +36,18 @@ namespace SiMaVeh.Api.Controllers.Parametrization.Interfaces
         IErrorsBuilder ErrorsBuilder { get; }
 
         /// <summary>
-        /// Validacion de la entidad resultante de un PATCH.
+        /// Validacion de la entidad resultante de un alta o una edicion.
         /// </summary>
         IValidadorEntidades ValidadorEntidades { get; }
+
+        /// <summary>
+        /// VerificadorBorrado
+        /// </summary>
+        IVerificadorBorrado VerificadorBorrado { get; }
+
+        /// <summary>
+        /// Asignacion de las relaciones que llegan en el cuerpo (Navegacion@odata.bind).
+        /// </summary>
+        IAplicadorEnlaces AplicadorEnlaces { get; }
     }
 }

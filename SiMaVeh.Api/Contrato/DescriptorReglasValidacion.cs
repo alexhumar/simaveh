@@ -7,6 +7,7 @@ using Microsoft.OData.ModelBuilder;
 using Microsoft.OpenApi;
 using SiMaVeh.Api.Constants;
 using SiMaVeh.Api.Contrato.Interfaces;
+using SiMaVeh.Api.Model;
 using SiMaVeh.Domain.Validators.Reglas;
 using System;
 using System.Collections.Generic;
@@ -28,10 +29,15 @@ namespace SiMaVeh.Api.Contrato
     /// <item>NotEqual(""): minLength 1.</item>
     /// <item>GreaterThan / GreaterThanOrEqualTo / LessThan / LessThanOrEqualTo con un valor: minimum o maximum (exclusivo o no).</item>
     /// <item>MaximumLength / Length: maxLength y minLength.</item>
+    /// <item>Matches: pattern, con el mensaje del validador en la extension x-simaveh-mensaje-patron.</item>
     /// <item>Comparacion con otra propiedad: extension x-simaveh-comparaciones en la propiedad.</item>
     /// <item>AlMenosUno: extension x-simaveh-al-menos-uno en el esquema.</item>
     /// </list>
     /// No se publican las reglas con condiciones (When/Unless), los predicados (Must) ni las de navegaciones.
+    /// <para>
+    /// Tambien marca con x-simaveh-mayusculas las propiedades que la API pasa a mayusculas al recibirlas
+    /// (<see cref="DeserializadorCuerpos.EnMayusculas"/>): su formato se valida sobre el valor en mayusculas.
+    /// </para>
     /// </remarks>
     public class DescriptorReglasValidacion(IEdmModel edmModel, IServiceScopeFactory scopes) : IDescriptorReglasValidacion
     {
@@ -48,8 +54,14 @@ namespace SiMaVeh.Api.Contrato
                 var clr = edmModel.GetAnnotationValue<ClrTypeAnnotation>(tipo)?.ClrType;
                 if (clr == null
                     || !esquemas.TryGetValue(((IEdmSchemaElement)tipo).FullName(), out var esquema)
-                    || Propio(esquema) is not OpenApiSchema propio
-                    || scope.ServiceProvider.GetService(typeof(IValidator<>).MakeGenericType(clr)) is not IEnumerable<IValidationRule> reglas)
+                    || Propio(esquema) is not OpenApiSchema propio)
+                {
+                    continue;
+                }
+
+                MarcarMayusculas(propio, ((IEdmSchemaElement)tipo).FullName());
+
+                if (scope.ServiceProvider.GetService(typeof(IValidator<>).MakeGenericType(clr)) is not IEnumerable<IValidationRule> reglas)
                 {
                     continue;
                 }
@@ -60,6 +72,18 @@ namespace SiMaVeh.Api.Contrato
                     {
                         Describir(propio, regla, componente);
                     }
+                }
+            }
+        }
+
+        private static void MarcarMayusculas(OpenApiSchema esquema, string tipo)
+        {
+            foreach (var (_, propiedad) in DeserializadorCuerpos.EnMayusculas.Where(m => m.Tipo == tipo))
+            {
+                if (esquema.Properties?.TryGetValue(propiedad, out var esquemaPropiedad) == true && esquemaPropiedad is OpenApiSchema conMayusculas)
+                {
+                    (conMayusculas.Extensions ??= new Dictionary<string, IOpenApiExtension>())[ExtensionesContrato.Mayusculas] =
+                        new JsonNodeExtension(JsonValue.Create(true));
                 }
             }
         }
@@ -115,6 +139,12 @@ namespace SiMaVeh.Api.Contrato
 
                 case IComparisonValidator comparacion when Numero(comparacion.ValueToCompare) is decimal valor:
                     Limitar(propiedad, comparacion.Comparison, valor);
+                    break;
+
+                case IRegularExpressionValidator patron:
+                    propiedad.Pattern = patron.Expression;
+                    (propiedad.Extensions ??= new Dictionary<string, IOpenApiExtension>())[ExtensionesContrato.MensajePatron] =
+                        new JsonNodeExtension(JsonValue.Create(componente.GetUnformattedErrorMessage()));
                     break;
 
                 case ILengthValidator largo:

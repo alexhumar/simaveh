@@ -18,6 +18,8 @@ namespace SiMaVeh.Api.Seguridad
     /// | Mantenimientos       | A       | ServiciosReparadores(k)/Mantenimientos   | A, U         | A, U    |
     /// | Telefonos            | A       | Usuarios(k)/Telefonos: A, U              | A, U         | A, U    |
     /// | Usuarios             | A       | -                                        | A, U         | A       |
+    /// | EquipamientosAirbags | -       | -                                        | -            | -       |
+    /// | UbicacionesPieza     | -       | -                                        | -            | -       |
     /// | resto                | A       | -                                        | A            | A       |
     /// (*) el Usuario queda como dueno automaticamente. Los hijos se crean desde su padre: un alta suelta no tendria dueno.
     /// Para el rol Usuario, los filtros de propiedad restringen ademas las modificaciones y bajas a sus propios registros.
@@ -29,6 +31,14 @@ namespace SiMaVeh.Api.Seguridad
         //no es un array casteable; FrozenSet no admite cambios).
         private static readonly IReadOnlyList<string> SoloAdministrador = [RolesCuenta.Administrador];
         private static readonly IReadOnlyList<string> UsoDiario = [RolesCuenta.Administrador, RolesCuenta.Usuario];
+        private static readonly IReadOnlyList<string> Ninguno = [];
+
+        //Catalogos calculados: el Id sale de sus datos (decision del 2026-12-26). Se leen y se asignan a los modelos y
+        //piezas, pero nadie los crea, modifica ni borra.
+        private static readonly FrozenSet<string> SoloLectura = new[]
+        {
+            EntitySet.EquipamientoAirbag, EntitySet.UbicacionPieza
+        }.ToFrozenSet(StringComparer.Ordinal);
 
         private static readonly FrozenSet<string> AltaUsoDiario = new[] { EntitySet.Automovil }.ToFrozenSet(StringComparer.Ordinal);
 
@@ -52,6 +62,11 @@ namespace SiMaVeh.Api.Seguridad
         /// <inheritdoc/>
         public IReadOnlyList<string> Roles(OperacionEntidad operacion, string entitySet, string navegacion = null)
         {
+            if (SoloLectura.Contains(entitySet ?? string.Empty))
+            {
+                return Ninguno;
+            }
+
             var usoDiario = operacion switch
             {
                 OperacionEntidad.Alta => AltaUsoDiario.Contains(entitySet ?? string.Empty),

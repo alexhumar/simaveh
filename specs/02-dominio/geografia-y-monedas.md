@@ -53,7 +53,7 @@ Validación desactivada: `Provincia` obligatoria.
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
 | Nombre | texto | **Obligatorio** |
-| CPA | texto | **Obligatorio** en las altas y modificaciones. Código postal (argentino). No se valida el formato. Las localidades de los datos iniciales lo tienen vacío. |
+| CPA | texto | Opcional. Código postal: CPA argentino (`B1876ABC`) o código de 4 o 5 dígitos (Argentina antes del CPA, Uruguay). Se guarda en mayúsculas. Las localidades de los datos iniciales no lo tienen. Hasta la 0.17.0 era obligatorio en las altas y ediciones. |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ Reglas comunes: las relaciones son consistentes en ambos lados. Cambiar la provi
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
-| Id | texto | Código ISO de la moneda. **Sin definir**: hoy no se valida el largo (3) ni el formato. |
+| Id | texto | **Obligatorio**. Código ISO 4217: tres letras, guardadas en mayúsculas (`usd` se guarda `USD`). |
 | Nombre | texto | **Obligatorio** |
 
 La base trae las ~180 monedas de la norma ISO 4217, con su nombre en español (ver [datos iniciales](../03-datos-iniciales.md)). Se usan en los montos de servicios y mantenimientos y en los tipos de cambio.
@@ -80,7 +80,7 @@ Cotización entre dos monedas en una fecha. **Entity set**: `TiposCambio`. Clave
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
-| CoeficienteCambio | decimal | `> 0`. Cuántas unidades de la moneda destino equivalen a una de la origen. |
+| CoeficienteCambio | decimal | `> 0`. Cuántas unidades de la moneda de destino vale **una** de la de origen: con origen USD y destino ARS, 1 USD = coeficiente ARS. |
 | Fecha | fecha y hora | Obligatoria |
 
 | Relación | Cardinalidad | Destino | Asignación |
@@ -88,7 +88,6 @@ Cotización entre dos monedas en una fecha. **Entity set**: `TiposCambio`. Clave
 | MonedaOrigen | N:1 | Monedas | Asignar |
 | MonedaDestino | N:1 | Monedas | Asignar |
 
-- Validación desactivada: que ambas monedas sean obligatorias y **distintas** entre sí.
-- **Sin definir**:
-  - El sentido exacto del coeficiente (origen → destino, como se describe arriba, es la lectura del nombre).
-  - Si los montos se deben convertir automáticamente en algún reporte. Hoy no hay conversión.
+- **Las monedas tienen que ser distintas**: asignar como destino la misma moneda que el origen, o al revés, responde 400 ("La moneda de destino tiene que ser distinta de la de origen."). Se controla al asignar la segunda por `$ref`; con una sola todavía no hay nada que comparar.
+- Las monedas no son obligatorias al validar, como el resto de las relaciones (se asignan después del alta).
+- **Sin definir**: si los montos se deben convertir automáticamente en algún reporte. Hoy no hay conversión.

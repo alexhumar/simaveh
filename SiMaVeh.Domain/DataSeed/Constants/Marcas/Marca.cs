@@ -1341,11 +1341,6 @@
         public const string Lauber = "Lauber";
 
         /// <summary>
-        /// LAUBER
-        /// </summary>
-        public const string LAUBER = "LAUBER";
-
-        /// <summary>
         /// LEMFORDER
         /// </summary>
         public const string LEMFORDER = "LEMFORDER";
@@ -1709,11 +1704,6 @@
         /// TEDGUM
         /// </summary>
         public const string TEDGUM = "TEDGUM";
-
-        /// <summary>
-        /// TESLA
-        /// </summary>
-        public const string TESLA = "TESLA";
 
         /// <summary>
         /// TEXTAR
