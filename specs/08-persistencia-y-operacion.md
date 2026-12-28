@@ -17,7 +17,8 @@
 - Reintentos automáticos ante fallas transitorias de conexión.
 - **Fechas sin zona horaria**: las fechas del dominio (inicio y fin del servicio reparador, fecha del tipo de cambio) se guardan como `timestamp without time zone`, igual que el `datetime` de MySQL. Se guarda el valor recibido, sin conversión.
 - **Ids autogenerados y datos iniciales**: los datos iniciales tienen Id fijos. Después de insertarlos, la migración lleva la secuencia de cada tabla al mayor Id cargado, para que las altas siguientes no choquen con ellos.
-- **Comparaciones de texto sensibles a mayúsculas**: PostgreSQL distingue mayúsculas y minúsculas. Por ejemplo, `$filter=Nombre eq 'argentina'` no encuentra "Argentina" (con MySQL sí lo encontraba). El login no se ve afectado: Identity compara nombres normalizados.
+- **Comparaciones de texto sensibles a mayúsculas**: PostgreSQL distingue mayúsculas y minúsculas. Por ejemplo, `$filter=Nombre eq 'argentina'` no encuentra "Argentina" (con MySQL sí lo encontraba). El login no se ve afectado: Identity compara nombres normalizados. Para buscar sin distinguir mayúsculas, el `$filter` usa `tolower`, como hace el front: `contains(tolower(Nombre),'peu')`.
+- **Pruebas contra la base real**: la suite end-to-end (`simaveh-e2e`) levanta la API sobre un PostgreSQL propio, con una base nueva en cada corrida, y la usa desde el front. Así prueba el arranque, las migraciones, los datos iniciales, las escrituras (altas, ediciones, bajas, `$ref` y altas desde el padre) con las cuentas de los dos roles y las fechas, que vuelven tal como se guardaron.
 
 ### Borrado
 
