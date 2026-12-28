@@ -15,8 +15,6 @@ namespace SiMaVeh.Domain.Models
     /// </remarks>
     public class DomainMember<TBeId>
     {
-        private const string NamespaceProxiesEF = "Castle.Proxies";
-
         private int? hashCode;
 
         /// <summary>
@@ -72,11 +70,6 @@ namespace SiMaVeh.Domain.Models
         /// Tipo de la entidad sin el proxy de lazy loading de EF (Castle), para que una entidad cargada
         /// por EF sea igual a una instancia comun con el mismo Id.
         /// </summary>
-        private static Type TipoReal(object entidad)
-        {
-            var tipo = entidad.GetType();
-
-            return tipo.Namespace == NamespaceProxiesEF ? tipo.BaseType : tipo;
-        }
+        private static Type TipoReal(object entidad) => ProxiesEF.TipoReal(entidad);
     }
 }

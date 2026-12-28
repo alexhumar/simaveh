@@ -46,6 +46,14 @@ namespace SiMaVeh.DataAccess.Repository
         Task<bool> UpdateAsync(TBe element);
 
         /// <summary>
+        /// Copia los valores simples de una entidad desconectada sobre la existente con el mismo Id, sin guardar: el
+        /// llamador puede seguir cambiandola (por ejemplo, sus relaciones) y guardar todo junto.
+        /// </summary>
+        /// <param name="element"></param>
+        /// <returns>La entidad existente ya modificada, o null si no existe (con los filtros de propiedad aplicados).</returns>
+        Task<TBe> ReemplazarValoresAsync(TBe element);
+
+        /// <summary>
         /// Persiste los cambios pendientes.
         /// </summary>
         /// <returns>Cantidad de registros afectados</returns>

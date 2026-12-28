@@ -12,16 +12,18 @@ Entidades del sistema, agrupadas por área. Cada entidad documenta:
 
 - **Clave**: casi todas usan un `Id` numérico (`long`) que genera la base al crear. Excepciones:
   - `Moneda`: el Id es el **código ISO 4217** alfabético (`ARS`, `USD`), y se carga en el alta.
-  - `EquipamientoAirbags` y `UbicacionPieza`: el Id es un **código calculado** a partir de sus propiedades (ver cada entidad). No se carga ni se genera en la base.
-- **Textos obligatorios**: "obligatorio" para un texto significa no nulo y distinto de vacío (`""`). Un texto con solo espacios hoy **se acepta**.
+  - `EquipamientoAirbags` y `UbicacionPieza`: el Id es un **código calculado** a partir de sus propiedades (ver cada entidad). No se carga ni se genera en la base. Son de **solo lectura**: la base trae todas las combinaciones.
+- **Textos**: la API **recorta** los textos que recibe (espacios al principio y al final), antes de validar y guardar. "Obligatorio" para un texto significa no nulo y distinto de vacío (`""`), así que un texto con solo espacios se rechaza. La patente, el código postal y el código de moneda se guardan además **en mayúsculas**.
+- **Datos que no se repiten** (sin distinguir mayúsculas): los nombres de marcas, países, monedas, categorías de marca y tipos (de documento, de teléfono, de entidad reparadora y de fuente de energía); el nombre de una provincia dentro de su país, de un partido dentro de su provincia, de una localidad dentro de su partido y de un grupo de modelo dentro de su marca; el documento (tipo y número) entre los usuarios y entre los reparadores; la patente y el número de chasis. Repetirlos responde 400 ("Ya existe una marca con el nombre 'Peugeot'."), también al cambiar el padre por `$ref`. Ver [04 - API OData](../04-api-odata.md#errores).
 - **Números**: las reglas `> 0` o `>= 0` se indican en cada propiedad. Los decimales se guardan como `decimal(65,30)`.
 - **Fechas**: `DateTime`. La API las recibe y devuelve en ISO 8601 con zona horaria (`DateTimeOffset` de OData).
-- **Relaciones obligatorias**: ninguna relación se exige al validar. Las relaciones se asignan después del alta (con `$ref`), así que un validador que las exigiera haría imposible crear la entidad. Por eso todas las reglas de ese tipo están comentadas en el código. La decisión original (2019) quedó documentada así: *"se dejan comentadas las referencias a objetos hasta poder ingresarlos en un único request"*. Ver [decisiones](../decisiones.md).
+- **Reglas que dependen de una relación** (el DNI según el tipo de documento, las monedas distintas de un tipo de cambio, la periodicidad por defecto sin modelo): se controlan en el alta y la edición cuando la relación viene en el cuerpo (como enlace, [04](../04-api-odata.md#relaciones)), y también al asignarla por `$ref`, que valida la entidad resultante. Si no es válida, 400 y no se guarda nada.
+- **Relaciones obligatorias**: ninguna relación se exige al validar. Hasta la 0.19.0 las relaciones solo se asignaban después del alta (con `$ref`), así que un validador que las exigiera hacía imposible crear la entidad: por eso esas reglas están comentadas en el código. La decisión original (2019) quedó documentada así: *"se dejan comentadas las referencias a objetos hasta poder ingresarlos en un único request"*. Desde la 0.20.0 se pueden asignar en el mismo pedido del alta, pero **sin definir** cuáles serían obligatorias ([pendientes](../pendientes.md)). Ver [decisiones](../decisiones.md).
 - **Mensajes de validación**: los de FluentValidation, en su idioma por defecto. Ver [errores](../04-api-odata.md#errores).
 
 ## Columna "Asignación" en las tablas de relaciones
 
-Indica qué operaciones `$ref` expone la API para esa relación:
+Indica qué operaciones `$ref` expone la API para esa relación. Las que se pueden **Asignar** también van en el cuerpo del alta y la edición, como enlace (`Navegacion@odata.bind`, [04](../04-api-odata.md#relaciones)):
 
 | Valor | Significado |
 | --- | --- |

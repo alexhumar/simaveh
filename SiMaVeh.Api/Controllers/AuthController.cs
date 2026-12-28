@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace SiMaVeh.Api.Controllers
 {
     /// <summary>
-    /// Sesion: inicio de sesion, cuenta actual y cambio de contrasena. Esta fuera del prefijo OData.
+    /// Sesion: inicio, renovacion y cierre de sesion, cuenta actual y cambio de contrasena. Esta fuera del prefijo OData.
     /// La logica esta en <see cref="IServicioSesion"/>.
     /// </summary>
     [Route(UriConstants.Auth)]
@@ -41,5 +41,31 @@ namespace SiMaVeh.Api.Controllers
         [HttpPost(UriConstants.AuthCambiarPassword)]
         public async Task<IActionResult> CambiarPassword([FromBody] SolicitudCambioPassword solicitud) =>
             Responder(await servicioSesion.CambiarPasswordAsync(solicitud));
+
+        /// <summary>
+        /// Renueva la sesion con el token de refresco: devuelve tokens nuevos (el de refresco presentado deja de valer).
+        /// </summary>
+        /// <remarks>
+        /// Anonimo: se usa cuando el token de acceso ya vencio. Si el token de refresco no vale, 401.
+        /// </remarks>
+        [AllowAnonymous]
+        [HttpPost(UriConstants.AuthRefrescar)]
+        public async Task<IActionResult> Refrescar([FromBody] SolicitudRefresco solicitud) =>
+            Responder(await servicioSesion.RefrescarAsync(solicitud));
+
+        /// <summary>
+        /// Cierra la sesion: el token de refresco (y los de su cadena) dejan de valer. Siempre 204.
+        /// </summary>
+        /// <remarks>
+        /// Anonimo, para poder cerrar aunque el token de acceso haya vencido. El token de acceso vigente sigue valiendo
+        /// hasta su vencimiento (es corto).
+        /// </remarks>
+        [AllowAnonymous]
+        [HttpPost(UriConstants.AuthCerrarSesion)]
+        public async Task<IActionResult> CerrarSesion([FromBody] SolicitudRefresco solicitud)
+        {
+            await servicioSesion.CerrarSesionAsync(solicitud);
+            return NoContent();
+        }
     }
 }

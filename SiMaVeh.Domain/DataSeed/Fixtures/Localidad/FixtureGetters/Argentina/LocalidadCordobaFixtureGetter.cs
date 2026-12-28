@@ -443,7 +443,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(1649, LocalidadCordoba.SanFrancisco),
                 datosEntidadBuilder.Build(1650, LocalidadCordoba.SanFranciscoDelChanar),
                 datosEntidadBuilder.Build(1651, LocalidadCordoba.Caminiaga),
-                datosEntidadBuilder.Build(1652, LocalidadCordoba.ChunaHuasi),
                 datosEntidadBuilder.Build(1653, LocalidadCordoba.PozoNuevo)
             ]);
             localidades.Add(partidoFixtureGetter.FindByNombre(PartidoCordoba.TerceroArriba).Id,
@@ -474,7 +473,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(1674, LocalidadCordoba.Totoral),
                 datosEntidadBuilder.Build(1675, LocalidadCordoba.CanadaDeLuque),
                 datosEntidadBuilder.Build(1676, LocalidadCordoba.Sarmiento),
-                datosEntidadBuilder.Build(1677, LocalidadCordoba.Sinsacate),
                 datosEntidadBuilder.Build(1678, LocalidadCordoba.VillaDelTotoral),
                 datosEntidadBuilder.Build(1679, LocalidadCordoba.CandelariaSud),
                 datosEntidadBuilder.Build(1680, LocalidadCordoba.CapillaDeSiton),
@@ -494,7 +492,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(1691, LocalidadCordoba.LucioVMansilla),
                 datosEntidadBuilder.Build(1692, LocalidadCordoba.SanJoseDeLaDormida),
                 datosEntidadBuilder.Build(1693, LocalidadCordoba.SanJoseDeLasSalinas),
-                datosEntidadBuilder.Build(1694, LocalidadCordoba.SanPedroNorte),
                 datosEntidadBuilder.Build(1695, LocalidadCordoba.VillaTulumba),
                 datosEntidadBuilder.Build(1696, LocalidadCordoba.ChurquiCanada),
                 datosEntidadBuilder.Build(1697, LocalidadCordoba.ElRodeo),

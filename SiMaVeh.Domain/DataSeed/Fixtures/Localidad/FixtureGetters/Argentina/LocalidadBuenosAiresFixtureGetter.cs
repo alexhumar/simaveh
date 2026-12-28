@@ -809,13 +809,11 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Localidad.FixtureGetters.Argentina
                 datosEntidadBuilder.Build(557, LocalidadBuenosAires.MarDeCobo),
                 datosEntidadBuilder.Build(558, LocalidadBuenosAires.LaBaliza),
                 datosEntidadBuilder.Build(559, LocalidadBuenosAires.LaCaleta),
-                datosEntidadBuilder.Build(560, LocalidadBuenosAires.MarDeCobo),
                 datosEntidadBuilder.Build(561, LocalidadBuenosAires.SantaClaraDelMar),
                 datosEntidadBuilder.Build(562, LocalidadBuenosAires.Atlantida),
                 datosEntidadBuilder.Build(563, LocalidadBuenosAires.CametNorte),
                 datosEntidadBuilder.Build(564, LocalidadBuenosAires.FrenteMar),
                 datosEntidadBuilder.Build(565, LocalidadBuenosAires.PlayaDorada),
-                datosEntidadBuilder.Build(566, LocalidadBuenosAires.SantaClaraDelMar),
                 datosEntidadBuilder.Build(567, LocalidadBuenosAires.SantaElena),
                 datosEntidadBuilder.Build(568, LocalidadBuenosAires.Vivorata)
             ]);

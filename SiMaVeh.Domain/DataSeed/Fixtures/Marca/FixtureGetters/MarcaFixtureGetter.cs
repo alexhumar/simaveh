@@ -326,7 +326,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Marca.FixtureGetters
             marcas.Add(datosEntidadBuilder.Build(265, Constants.Marcas.Marca.KUFIETA, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(266, Constants.Marcas.Marca.KW, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(267, Constants.Marcas.Marca.Lauber, new List<DatosEntidad> { categoriaRepuesto }));
-            marcas.Add(datosEntidadBuilder.Build(268, Constants.Marcas.Marca.LAUBER, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(269, Constants.Marcas.Marca.LEMFORDER, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(270, Constants.Marcas.Marca.LESJOFORS, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(271, Constants.Marcas.Marca.LIFTTEK, new List<DatosEntidad> { categoriaRepuesto }));
@@ -400,7 +399,6 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Marca.FixtureGetters
             marcas.Add(datosEntidadBuilder.Build(339, Constants.Marcas.Marca.SUPLEX, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(340, Constants.Marcas.Marca.SWF, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(341, Constants.Marcas.Marca.TEDGUM, new List<DatosEntidad> { categoriaRepuesto }));
-            marcas.Add(datosEntidadBuilder.Build(342, Constants.Marcas.Marca.TESLA, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(343, Constants.Marcas.Marca.TEXTAR, new List<DatosEntidad> { categoriaRepuesto, categoriaFluido }));
             marcas.Add(datosEntidadBuilder.Build(344, Constants.Marcas.Marca.THERMOTEC, new List<DatosEntidad> { categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(345, Constants.Marcas.Marca.TOMEX, new List<DatosEntidad> { categoriaRepuesto }));
@@ -581,7 +579,7 @@ namespace SiMaVeh.Domain.DataSeed.Fixtures.Marca.FixtureGetters
             marcas.Add(datosEntidadBuilder.Build(520, Constants.Marcas.Marca.SWM, new List<DatosEntidad> { categoriaAutomovil }));
             marcas.Add(datosEntidadBuilder.Build(521, Constants.Marcas.Marca.Talbot, new List<DatosEntidad> { categoriaAutomovil }));
             marcas.Add(datosEntidadBuilder.Build(522, Constants.Marcas.Marca.Tata, new List<DatosEntidad> { categoriaAutomovil }));
-            marcas.Add(datosEntidadBuilder.Build(523, Constants.Marcas.Marca.Tesla, new List<DatosEntidad> { categoriaAutomovil }));
+            marcas.Add(datosEntidadBuilder.Build(523, Constants.Marcas.Marca.Tesla, new List<DatosEntidad> { categoriaAutomovil, categoriaRepuesto }));
             marcas.Add(datosEntidadBuilder.Build(524, Constants.Marcas.Marca.Think, new List<DatosEntidad> { categoriaAutomovil }));
             marcas.Add(datosEntidadBuilder.Build(525, Constants.Marcas.Marca.Toyota, new List<DatosEntidad> { categoriaAutomovil }));
             marcas.Add(datosEntidadBuilder.Build(526, Constants.Marcas.Marca.Trabant, new List<DatosEntidad> { categoriaAutomovil }));

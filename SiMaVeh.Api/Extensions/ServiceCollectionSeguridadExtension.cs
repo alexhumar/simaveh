@@ -55,6 +55,7 @@ namespace SiMaVeh.Api.Extensions
             services.AddScoped<IAsignadorPropietario, AsignadorPropietario>();
             services.AddScoped<IValidadorSesion, ValidadorSesion>();
             services.AddScoped<IServicioCuentas, ServicioCuentas>();
+            services.AddScoped<IServicioRefresco, ServicioRefresco>();
             services.AddScoped<IServicioSesion, ServicioSesion>();
             services.AddScoped<IInicializadorIdentidad, InicializadorIdentidad>();
 

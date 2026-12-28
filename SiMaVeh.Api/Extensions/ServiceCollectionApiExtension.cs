@@ -18,7 +18,8 @@ namespace SiMaVeh.Api.Extensions
         /// <summary>
         /// Registra el modelo EDM (compartido por el ruteo OData y el resto de la aplicacion, ej: UriParser),
         /// los controllers con los filtros de seguridad, OData y la validacion de los cuerpos (<see cref="FiltroValidacion"/>).
-        /// Los cuerpos de POST, PUT y PATCH no admiten relaciones (<see cref="DeserializadorSinRelaciones"/>).
+        /// Los cuerpos de POST, PUT y PATCH llevan las relaciones simples solo como enlaces, que se aplican en la accion
+        /// (<see cref="DeserializadorCuerpos"/>).
         /// </summary>
         /// <returns>El builder de MVC, para agregar application parts (lo necesita el host de pruebas).</returns>
         public static IMvcBuilder AgregarApi(this IServiceCollection services, IEdmModel edmModel)
@@ -35,7 +36,7 @@ namespace SiMaVeh.Api.Extensions
                     mvcOptions.Filters.Add<FiltroFormatoErrores>();
                 })
                 .AddOData(opciones => opciones.AddRouteComponents(UriConstants.PrefijoRutaOData, edmModel,
-                    servicios => servicios.AddSingleton<ODataResourceDeserializer, DeserializadorSinRelaciones>()));
+                    servicios => servicios.AddSingleton<ODataResourceDeserializer, DeserializadorCuerpos>()));
         }
     }
 }

@@ -33,13 +33,13 @@ namespace SiMaVeh.DataAccess.Test.Model
         {
             var taller = new EntidadReparadora { Id = Taller, Nombre = "Taller" };
             var reparador = new Reparador { Id = ReparadorId, Nombre = "Rita", Apellido = "Reparadora", NumeroDocumento = "3" };
-            reparador.Agregar(new Telefono { Id = TelReparador, Numero = 333 });
+            reparador.Agregar(new Telefono { Id = TelReparador, Numero = "333" });
 
             foreach (var (usuarioId, autoId, serviceId, mantId, telId) in new[]
                 { (Ana, AutoAna, ServiceAna, MantAna, TelAna), (Beto, AutoBeto, ServiceBeto, MantBeto, TelBeto) })
             {
                 var usuario = new Usuario { Id = usuarioId, Nombre = $"U{usuarioId}", Apellido = "Prueba", NumeroDocumento = $"{usuarioId}" };
-                usuario.Agregar(new Telefono { Id = telId, Numero = (int)telId });
+                usuario.Agregar(new Telefono { Id = telId, Numero = $"{telId}" });
                 var auto = new Automovil { Id = autoId, Patente = $"P{autoId}" };
                 auto.Cambiar(usuario);
                 var service = new ServicioReparador { Id = serviceId };

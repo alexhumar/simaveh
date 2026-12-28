@@ -12,8 +12,9 @@ namespace SiMaVeh.Domain.BusinessLogic.Mantenimientos
     /// <list type="bullet">
     /// <item>Se controlan los repuestos recomendados para el modelo del vehiculo y los que ya se le reemplazaron
     /// (un kit reemplazado cuenta como reemplazo de cada uno de sus repuestos).</item>
-    /// <item>Periodicidad aplicable: la del repuesto para el modelo del vehiculo; si no hay, la default. Si hay varias, la de
-    /// menor Id. Un repuesto sin periodicidad aplicable no se informa.</item>
+    /// <item>Periodicidad aplicable: la del repuesto para el modelo del vehiculo; si no hay, la default. No puede haber dos
+    /// para el mismo modelo ni dos default (VerificadorUnicidad); si quedaron de antes de esa regla, se usa la de menor Id.
+    /// Un repuesto sin periodicidad aplicable no se informa.</item>
     /// <item>Se cuenta desde el ultimo reemplazo (kilometraje y fecha de fin de su servicio) o, si nunca se reemplazo,
     /// desde 0 km y el 1/1 del anio de fabricacion.</item>
     /// <item>Vence por kilometros o por tiempo, lo que ocurra primero.</item>

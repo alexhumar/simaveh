@@ -22,6 +22,16 @@ namespace SiMaVeh.Api.Constants
         public const string AlMenosUno = "x-simaveh-al-menos-uno";
 
         /// <summary>
+        /// En una propiedad con pattern: mensaje que da la API cuando el valor no cumple el formato.
+        /// </summary>
+        public const string MensajePatron = "x-simaveh-mensaje-patron";
+
+        /// <summary>
+        /// En una propiedad de texto: la API la guarda en mayusculas (true). Los textos se recortan siempre.
+        /// </summary>
+        public const string Mayusculas = "x-simaveh-mayusculas";
+
+        /// <summary>
         /// En una operacion de coleccion: maximo de elementos por respuesta (paginacion del servidor). Un $top mayor
         /// devuelve esa cantidad y un @odata.nextLink.
         /// </summary>

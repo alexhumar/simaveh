@@ -59,7 +59,7 @@ Cada cuánto hay que mantener un repuesto. **Entity set**: `PeriodicidadesManten
 | Dias | entero, opcional | Si se carga, `> 0` |
 | Meses | entero, opcional | Si se carga, `> 0` |
 | Anios | entero, opcional | Si se carga, `> 0` |
-| EsDefault | booleano | Periodicidad por defecto: se usa cuando el repuesto no tiene una para el modelo del vehículo |
+| EsDefault | booleano | Periodicidad por defecto: se usa cuando el repuesto no tiene una para el modelo del vehículo. **No lleva modelo**. |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
@@ -68,9 +68,10 @@ Cada cuánto hay que mantener un repuesto. **Entity set**: `PeriodicidadesManten
 
 - **Vence por kilómetros o por tiempo, lo que ocurra primero.** Los cuatro plazos son opcionales, pero tiene que haber al menos uno: kilómetros, o un plazo de tiempo (días, meses o años). Si falta, el alta o la edición responde 400 ("La periodicidad tiene que indicar kilometros o un plazo de tiempo...").
 - El plazo de tiempo es la **suma** de años, meses y días, aplicada a la fecha desde la que se cuenta. Por ejemplo, 1 año y 6 meses desde el 15/01/2026 vence el 15/07/2027.
-- **Cuál se aplica**: la periodicidad del repuesto para el modelo del vehículo; si no hay, la marcada `EsDefault`. Si hay varias del mismo tipo, la de menor Id.
-- **Sin definir**: si una periodicidad `EsDefault` debe quedar sin modelo. Hoy el modelo se ignora en las default.
-- Validaciones desactivadas: `ModeloVehiculo` y target obligatorios.
+- **Cuál se aplica**: la periodicidad del repuesto para el modelo del vehículo; si no hay, la marcada `EsDefault`.
+- **La de por defecto no lleva modelo**: asignarle un modelo, o marcar como `EsDefault` una que lo tiene, responde 400 ("Una periodicidad por defecto vale para todos los modelos: no puede tener modelo.").
+- **No se repiten**: una periodicidad por repuesto y modelo, y una por defecto por repuesto. Repetirla responde 400 ("Ya existe una periodicidad de ese repuesto para ese modelo." o "Ya existe una periodicidad por defecto de ese repuesto."). Como las relaciones se asignan por `$ref`, se controla cuando están todas: al asignar la última, o al marcarla `EsDefault`. Si en una base quedaron repetidas de antes de esta regla, se usa la de menor Id.
+- Ni el repuesto ni el modelo son obligatorios al validar, como el resto de las relaciones.
 
 ## Próximos mantenimientos
 
@@ -137,7 +138,7 @@ Validación desactivada: `UbicacionPieza` obligatoria.
 
 ## UbicacionPieza
 
-Ubicación de una pieza en el vehículo. **Entity set**: `UbicacionesPieza`. Sin relaciones propias.
+Ubicación de una pieza en el vehículo. **Entity set**: `UbicacionesPieza`. Sin relaciones propias. **Solo lectura**: nadie la crea, modifica ni borra (403), porque la base trae todas las combinaciones; se asigna a las piezas.
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |

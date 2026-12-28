@@ -10,7 +10,7 @@ Tipo **abstracto**. Tipos concretos: Usuario y Reparador. Propiedades y relacion
 | --- | --- | --- |
 | Nombre | texto | **Obligatorio** |
 | Apellido | texto | **Obligatorio** |
-| NumeroDocumento | texto | **Obligatorio**. El formato no se valida. |
+| NumeroDocumento | texto | **Obligatorio**. Si el tipo de documento es **DNI**: 7 u 8 dígitos, sin puntos ("El número de DNI tiene que tener 7 u 8 dígitos, sin puntos."). Los demás tipos no tienen formato. Como depende del tipo, se controla cuando la persona ya lo tiene (al editarla), y el contrato no lo publica. |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
@@ -18,7 +18,7 @@ Tipo **abstracto**. Tipos concretos: Usuario y Reparador. Propiedades y relacion
 | Telefonos | 1:N | Telefonos | Usuario: Agregar. Reparador: Agregar, Quitar. |
 
 - Validaciones desactivadas: `TipoDocumento` obligatorio y al menos un teléfono.
-- **Sin definir**: unicidad del documento (por tipo y número). Hoy se pueden repetir.
+- **El documento no se repite** (tipo y número, sin distinguir mayúsculas) entre los usuarios, ni entre los reparadores: un reparador puede tener el mismo documento que un usuario, porque puede ser la misma persona. Se controla también al asignar el tipo de documento por `$ref`.
 
 ## Usuario
 
@@ -49,7 +49,7 @@ Un reparador puede trabajar en varias entidades reparadoras, y una entidad tiene
 
 | Propiedad | Tipo | Reglas |
 | --- | --- | --- |
-| Numero | entero | `> 0`. No se valida el formato. El código lo marca como pendiente de mejora. |
+| Numero | texto | **Obligatorio**, hasta 20 caracteres: dígitos, con un `+` opcional al principio y espacios o guiones como separadores (`+54 11 4444-5555`). Hasta la 0.17.0 era un entero. |
 
 | Relación | Cardinalidad | Destino | Asignación |
 | --- | --- | --- | --- |
@@ -63,7 +63,7 @@ Reglas de negocio:
   - Ve sus propios teléfonos y los de los reparadores. Estos últimos son de solo lectura.
   - No ve los teléfonos de otros usuarios.
 - Validaciones desactivadas: `Persona` y `TipoTelefono` obligatorios.
-- **Sin definir**: el número como entero no admite prefijos internacionales, ceros iniciales ni números de más de 10 dígitos (un `int` llega a 2.147.483.647). Ver [pendientes](../pendientes.md).
+- El número pasó de entero a texto en la 0.18.0 (decisión del 2026-12-26): un entero no admitía prefijos internacionales, ceros iniciales ni más de 10 dígitos. La migración `TelefonoTexto` convierte los números cargados, que ya cumplen el formato.
 
 ## EntidadReparadora
 

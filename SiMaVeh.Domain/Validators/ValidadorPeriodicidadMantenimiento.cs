@@ -6,7 +6,7 @@ namespace SiMaVeh.Domain.Validators
 {
     /// <summary>
     /// ValidadorPeriodicidadMantenimiento. Los plazos son opcionales, pero cada uno cargado tiene que ser mayor que cero,
-    /// y tiene que haber al menos uno (kilometros o algun plazo de tiempo).
+    /// y tiene que haber al menos uno (kilometros o algun plazo de tiempo). La periodicidad por defecto no lleva modelo.
     /// </summary>
     public class ValidadorPeriodicidadMantenimiento : AbstractValidator<PeriodicidadMantenimiento>
     {
@@ -14,6 +14,11 @@ namespace SiMaVeh.Domain.Validators
         /// Mensaje cuando no se indica ningun plazo.
         /// </summary>
         public const string MensajeSinPlazos = "La periodicidad tiene que indicar kilometros o un plazo de tiempo (dias, meses o anios).";
+
+        /// <summary>
+        /// Mensaje cuando una periodicidad por defecto tiene modelo.
+        /// </summary>
+        public const string MensajeDefaultConModelo = "Una periodicidad por defecto vale para todos los modelos: no puede tener modelo.";
 
         /// <summary>
         /// Nombre con que se reporta el error de la regla "al menos un plazo".
@@ -38,10 +43,11 @@ namespace SiMaVeh.Domain.Validators
                 .AlMenosUno(x => x.Kilometros, x => x.Dias, x => x.Meses, x => x.Anios)
                 .OverridePropertyName(PropiedadPlazos)
                 .WithMessage(MensajeSinPlazos);
-            // RuleFor(x => x.ModeloVehiculo)
-            //     .NotNull();
-            // RuleFor(x => x.TargetMantenimiento)
-            //     .NotNull();
+            //El modelo se asigna por $ref: la API valida la entidad resultante tambien al asignarlo.
+            RuleFor(x => x.ModeloVehiculo)
+                .Null()
+                .When(x => x.EsDefault)
+                .WithMessage(MensajeDefaultConModelo);
         }
     }
 }

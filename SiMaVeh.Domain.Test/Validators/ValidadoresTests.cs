@@ -67,6 +67,9 @@ namespace SiMaVeh.Domain.Test.Validators
                 I<Automovil>("NumeroChasis vacio", "NumeroChasis", e => e.NumeroChasis = string.Empty),
                 I<Automovil>("Patente null", "Patente", e => e.Patente = null),
                 I<Automovil>("Patente vacia", "Patente", e => e.Patente = string.Empty),
+                I<Automovil>("Patente corta", "Patente", e => e.Patente = "AB12"),
+                I<Automovil>("Patente en minusculas", "Patente", e => e.Patente = "aa123bb"),
+                I<Automovil>("Patente con espacios", "Patente", e => e.Patente = "AA 123 BB"),
                 I<Automovil>("AnioFabricacion 1890", "AnioFabricacion", e => e.AnioFabricacion = 1890),
                 I<Automovil>("Kilometraje negativo", "Kilometraje", e => e.Kilometraje = -1)),
             ["CategoriaMarca"] = C(new ValidadorCategoriaMarca(), () => Crear.CategoriaMarca(), NombreObligatorio<CategoriaMarca>((e, v) => e.Nombre = v)),
@@ -87,8 +90,8 @@ namespace SiMaVeh.Domain.Test.Validators
             ["Localidad"] = C(new ValidadorLocalidad(), () => Crear.Localidad(),
             [
                 .. NombreObligatorio<Localidad>((e, v) => e.Nombre = v),
-                I<Localidad>("CPA null", "CPA", e => e.CPA = null),
-                I<Localidad>("CPA vacio", "CPA", e => e.CPA = string.Empty),
+                I<Localidad>("CPA de tres digitos", "CPA", e => e.CPA = "187"),
+                I<Localidad>("CPA incompleto", "CPA", e => e.CPA = "B1876AB"),
             ]),
             ["Mantenimiento"] = C(new ValidadorMantenimiento(), () => Crear.Mantenimiento(),
                 I<Mantenimiento>("Accion fuera del enum", "Accion", e => e.Accion = (AccionMantenimiento)99),
@@ -97,7 +100,15 @@ namespace SiMaVeh.Domain.Test.Validators
             ["ModeloVehiculo"] = C(new ValidadorModeloVehiculo(), () => Crear.ModeloVehiculo(),
                 I<ModeloVehiculo>("Version null", "Version", e => e.Version = null),
                 I<ModeloVehiculo>("Version vacia", "Version", e => e.Version = string.Empty)),
-            ["Moneda"] = C(new ValidadorMoneda(), () => Crear.Moneda(), NombreObligatorio<Moneda>((e, v) => e.Nombre = v)),
+            ["Moneda"] = C(new ValidadorMoneda(), () => Crear.Moneda(),
+            [
+                .. NombreObligatorio<Moneda>((e, v) => e.Nombre = v),
+                I<Moneda>("Id null", "Id", e => e.Id = null),
+                I<Moneda>("Id vacio", "Id", e => e.Id = string.Empty),
+                I<Moneda>("Id de dos letras", "Id", e => e.Id = "AR"),
+                I<Moneda>("Id con digitos", "Id", e => e.Id = "AR1"),
+                I<Moneda>("Id en minusculas", "Id", e => e.Id = "ars"),
+            ]),
             ["Neumatico"] = C(new ValidadorNeumatico(), () => Crear.Neumatico(),
                 I<Neumatico>("AnchuraSeccionalNominal 0", "AnchuraSeccionalNominal", e => e.AnchuraSeccionalNominal = 0),
                 I<Neumatico>("ConstruccionCarcasa fuera del enum", "ConstruccionCarcasa", e => e.ConstruccionCarcasa = (ConstruccionCarcasaNeumatico)99),
@@ -119,6 +130,11 @@ namespace SiMaVeh.Domain.Test.Validators
                     e.Dias = null;
                     e.Meses = null;
                     e.Anios = null;
+                }),
+                I<PeriodicidadMantenimiento>("Por defecto con modelo", "ModeloVehiculo", e =>
+                {
+                    e.EsDefault = true;
+                    e.ModeloVehiculo = Crear.ModeloVehiculo();
                 })),
             ["Pieza"] = C(new ValidadorPieza(), () => Crear.Pieza(), TargetMantenimiento<Pieza>()),
             ["PresionNeumatico"] = C(new ValidadorPresionNeumatico(), () => Crear.PresionNeumatico(),
@@ -134,9 +150,19 @@ namespace SiMaVeh.Domain.Test.Validators
                 I<ServicioReparador>("FechaFin anterior a FechaInicio", "FechaFin", e => e.FechaFin = e.FechaInicio.AddDays(-1)),
                 I<ServicioReparador>("KilometrajeVehiculo 0", "KilometrajeVehiculo", e => e.KilometrajeVehiculo = 0)),
             ["Telefono"] = C(new ValidadorTelefono(), () => Crear.Telefono(),
-                I<Telefono>("Numero 0", "Numero", e => e.Numero = 0)),
+                I<Telefono>("Numero null", "Numero", e => e.Numero = null),
+                I<Telefono>("Numero vacio", "Numero", e => e.Numero = string.Empty),
+                I<Telefono>("Numero con letras", "Numero", e => e.Numero = "4444-ABCD"),
+                I<Telefono>("Numero con + en el medio", "Numero", e => e.Numero = "11+44445555"),
+                I<Telefono>("Numero con separadores seguidos", "Numero", e => e.Numero = "11--4444"),
+                I<Telefono>("Numero de mas de 20 caracteres", "Numero", e => e.Numero = "+54 9 11 4444-5555 12")),
             ["TipoCambio"] = C(new ValidadorTipoCambio(), () => Crear.TipoCambio(),
-                I<TipoCambio>("CoeficienteCambio 0", "CoeficienteCambio", e => e.CoeficienteCambio = 0)),
+                I<TipoCambio>("CoeficienteCambio 0", "CoeficienteCambio", e => e.CoeficienteCambio = 0),
+                I<TipoCambio>("Monedas iguales", "MonedaDestino", e =>
+                {
+                    e.MonedaOrigen = Crear.Moneda("ARS");
+                    e.MonedaDestino = Crear.Moneda("ARS");
+                })),
             ["TipoDocumento"] = C(new ValidadorTipoDocumento(), () => Crear.TipoDocumento(), TipoConDescripcion<TipoDocumento>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
             ["TipoEntidadReparadora"] = C(new ValidadorTipoEntidadReparadora(), () => Crear.TipoEntidadReparadora(), TipoConDescripcion<TipoEntidadReparadora>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
             ["TipoFuenteEnergia"] = C(new ValidadorTipoFuenteEnergia(), () => Crear.TipoFuenteEnergia(), TipoConDescripcion<TipoFuenteEnergia>((e, v) => e.Nombre = v, (e, v) => e.Descripcion = v)),
@@ -226,6 +252,36 @@ namespace SiMaVeh.Domain.Test.Validators
         }
 
         [Fact]
+        public void Validar_PeriodicidadMantenimiento_ConModeloSinSerPorDefecto_EsValida()
+        {
+            var periodicidad = Crear.PeriodicidadMantenimiento();
+            periodicidad.ModeloVehiculo = Crear.ModeloVehiculo();
+
+            Assert.True(new ValidadorPeriodicidadMantenimiento().Validate(periodicidad).IsValid);
+        }
+
+        [Theory]
+        [InlineData("ARS", "USD", true)]
+        [InlineData("ARS", null, true)]
+        [InlineData(null, "USD", true)]
+        [InlineData("USD", "USD", false)]
+        public void Validar_TipoCambio_Monedas(string origen, string destino, bool valido)
+        {
+            //Las monedas se asignan de a una (por $ref): con una sola todavia no hay nada que comparar.
+            var tipoCambio = Crear.TipoCambio();
+            tipoCambio.MonedaOrigen = origen == null ? null : Crear.Moneda(origen);
+            tipoCambio.MonedaDestino = destino == null ? null : Crear.Moneda(destino);
+
+            var resultado = new ValidadorTipoCambio().Validate(tipoCambio);
+
+            Assert.Equal(valido, resultado.IsValid);
+            if (!valido)
+            {
+                Assert.Equal([ValidadorTipoCambio.MensajeMonedasIguales], resultado.Errors.Select(e => e.ErrorMessage));
+            }
+        }
+
+        [Fact]
         public void Validar_Automovil_AnioFabricacion1891_EsValido()
         {
             var automovil = Crear.Automovil();
@@ -239,6 +295,81 @@ namespace SiMaVeh.Domain.Test.Validators
         {
             Assert.True(new ValidadorTipoDocumento().Validate(new TipoDocumento { Nombre = "DNI", Descripcion = new string('x', 100) }).IsValid);
             Assert.True(new ValidadorTipoDocumento().Validate(new TipoDocumento { Nombre = "DNI" }).IsValid);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("1876")]
+        [InlineData("11800")]
+        [InlineData("B1876ABC")]
+        public void Validar_Localidad_CPAOpcionalOConFormato_EsValida(string cpa)
+        {
+            //Las localidades iniciales no tienen codigo postal.
+            var localidad = Crear.Localidad();
+            localidad.CPA = cpa;
+
+            Assert.True(new ValidadorLocalidad().Validate(localidad).IsValid);
+        }
+
+        [Theory]
+        [InlineData("ABC123")]
+        [InlineData("AB123CD")]
+        [InlineData("ABC1234")]
+        public void Validar_Automovil_PatenteConFormatoAceptado_EsValido(string patente)
+        {
+            var automovil = Crear.Automovil();
+            automovil.Patente = patente;
+
+            Assert.True(new ValidadorAutomovil().Validate(automovil).IsValid);
+        }
+
+        [Fact]
+        public void Validar_Automovil_PatenteVacia_InformaSoloQueFalta()
+        {
+            var automovil = Crear.Automovil();
+            automovil.Patente = string.Empty;
+
+            var errores = new ValidadorAutomovil().Validate(automovil).Errors.Where(e => e.PropertyName == "Patente");
+
+            Assert.DoesNotContain(errores, e => e.ErrorMessage == ValidadorAutomovil.MensajePatente);
+        }
+
+        [Theory]
+        [InlineData("44445555")]
+        [InlineData("+54 11 4444-5555")]
+        [InlineData("011-4444-5555")]
+        [InlineData("+598 2 123 4567")]
+        public void Validar_Telefono_NumeroConFormatoAceptado_EsValido(string numero)
+        {
+            var telefono = Crear.Telefono();
+            telefono.Numero = numero;
+
+            Assert.True(new ValidadorTelefono().Validate(telefono).IsValid);
+        }
+
+        [Theory]
+        [InlineData("DNI", "12.345.678", false)]
+        [InlineData("DNI", "123456", false)]
+        [InlineData("DNI", "123456789", false)]
+        [InlineData("DNI", "1234567", true)]
+        [InlineData("dni", "12345678", true)]
+        [InlineData("Pasaporte", "AAB123456", true)]
+        [InlineData(null, "12.345.678", true)]
+        public void Validar_Persona_FormatoDelDocumentoSegunElTipo(string tipo, string numero, bool esValido)
+        {
+            //Solo el DNI tiene formato; sin tipo de documento no se puede controlar.
+            var usuario = Crear.Usuario();
+            usuario.NumeroDocumento = numero;
+            usuario.TipoDocumento = tipo == null ? null : new TipoDocumento { Id = 1, Nombre = tipo };
+
+            var resultado = new ValidadorUsuario().Validate(usuario);
+
+            Assert.Equal(esValido, resultado.IsValid);
+            if (!esValido)
+            {
+                Assert.Equal([ValidadorPersona.MensajeDni], resultado.Errors.Select(e => e.ErrorMessage));
+            }
         }
 
         [Fact]

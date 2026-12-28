@@ -4,6 +4,65 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-28 — Operación configurable (API 0.22.0)
+
+Figuraban como pendientes: las rutas de log eran fijas de Windows, y no había CORS ni manera de tomar la IP real del cliente detrás de un proxy. El usuario eligió que se configuren (2026-12-26); el hosting y los certificados siguen sin definir.
+
+- **Carpeta de logs**: `Logs:Carpeta`. Por defecto, la carpeta `logs` junto a la API, en cualquier sistema operativo (antes, `c:\Logs\SiMaVeh`). El log interno de NLog va siempre a esa carpeta por defecto: NLog se configura antes de leer la de la aplicación.
+- **CORS**: `Cors:Origenes`, la lista de orígenes permitidos. Vacía (por defecto), no hay CORS, como hasta ahora. Se permite cualquier método y encabezado, sin cookies (la sesión viaja en `Authorization`), y se expone `Retry-After`. No se acepta `*`: los orígenes se nombran uno por uno. Un origen con barra final o con ruta impide arrancar: nunca coincidiría con el que manda el navegador.
+- **Encabezados reenviados**: `Proxy:Conocidos` (direcciones IP) y `Proxy:Redes` (CIDR). `X-Forwarded-For` y `X-Forwarded-Proto` se aceptan solo en los pedidos que llegan desde ellos; sin ninguno configurado se ignoran, porque cualquier cliente podría falsificarlos. Con eso, el límite de intentos de login cuenta por la IP real del cliente. Una IP que el cliente agrega al encabezado no se toma: se recorre de derecha a izquierda mientras la dirección anterior sea de un proxy de confianza.
+
+## 2026-12-27 — Refresh token rotativo y token de acceso de 30 minutos (API 0.21.0)
+
+Figuraba como pendiente ("Sin refresh token"): el token duraba 8 horas y al vencer había que iniciar sesión de nuevo. Acortarlo sin un refresco obligaba a loguearse a cada rato; alargarlo dejaba un token robado útil por más tiempo.
+
+- **Refresh token rotativo** (decisión del usuario): el token de acceso pasa a durar **30 minutos** y la sesión se renueva con un token de refresco de **7 días**, que se canjea una sola vez. El front lo renueva solo.
+- **Los 7 días cuentan desde el último uso** (confirmado por el usuario el 2026-12-27): cada refresco emite un token nuevo con el plazo completo, así que una sesión en uso no se corta. Se descartó un plazo absoluto desde el login: cortaría una vez por semana aunque se use todos los días.
+- **Reuso = robo**: presentar un token ya canjeado revoca toda la sesión (la cadena de tokens), con un margen de 30 segundos para dos pestañas o un reintento. Así, si alguien roba un token, el primero de los dos que lo usa después corta al otro, y el dueño lo nota porque tiene que volver a entrar.
+- **La cuenta manda**: el token de refresco guarda el security stamp. Si la cuenta se bloquea, cambia de rol, de persona o de contraseña, o se borra, la sesión no se renueva, igual que se corta el token de acceso.
+- **Se guarda solo el hash**: una copia de la base no permite usar las sesiones.
+- **Cerrar sesión revoca el refresco**. El token de acceso sigue valiendo hasta su vencimiento: con 30 minutos, no justifica una lista de tokens revocados.
+
+## 2026-12-26 — Altas y ediciones atómicas: relaciones simples como enlaces en el cuerpo (API 0.20.0)
+
+Figuraba como pendiente ("Altas con relaciones no atómicas"): crear una entidad con relaciones eran varios pedidos (POST y un `$ref` por relación). Si fallaba un `$ref`, la entidad quedaba creada sin esa relación, y las reglas que dependen de una relación (DNI, monedas distintas) recién se controlaban en el segundo pedido.
+
+- **Enlaces en el cuerpo** (decisión del usuario): el alta y la edición (POST, PUT, PATCH y altas desde el padre) aceptan `Navegacion@odata.bind` en las relaciones simples, y todo se guarda junto. Si un enlace no es válido, no existe o es ajeno, o la entidad resultante no cumple las reglas, responde 400 y no se guarda nada. Ajusta la decisión de 2019 ("relaciones por `$ref`"): los enlaces sí van en el cuerpo; las entidades anidadas siguen rechazadas, porque crearían o modificarían otra entidad sin pasar por la matriz de acceso ni por sus validadores (la corrección de la 0.11.0).
+- **Las colecciones siguen por `$ref`**: ni anidadas ni como enlaces. Agregar o quitar elementos es otra operación (y las N:M no son parte del alta).
+- **Las mismas reglas que el `$ref`**: la forma del enlace, la propiedad (un Usuario solo enlaza a su Usuario y a lo suyo; lo ajeno responde como inexistente, para no revelar si existe) y el método de relación del dominio, así los dos lados quedan consistentes. En el alta desde el padre prevalece el padre de la ruta.
+- **El PUT valida la entidad resultante** (corrección encontrada al implementarlo): validaba solo el cuerpo, sin las relaciones que la entidad ya tenía, así que un PUT podía dejar un número que no es DNI en una persona con tipo DNI. Ahora reemplaza los valores, asigna los enlaces y valida la entidad antes de guardar, como el PATCH.
+- **El validador es el del tipo real** (corrección): con los proxies de EF, el contenedor resolvía el validador de un tipo base (el de `Vehiculo` para un `Automovil`), y un PATCH o un `$ref` podía saltear las reglas del tipo concreto.
+- **Contrato**: los cuerpos de escritura son esquemas `<Entidad>Escritura`, la entidad más un enlace opcional por relación simple, así el front genera los tipos sin escribirlos a mano.
+- **Relaciones obligatorias**: con el alta en un pedido, los validadores ya podrían exigir relaciones. No se decidió cuáles: queda en [pendientes](pendientes.md).
+
+## 2026-12-26 — Reglas que dependen de una relación, periodicidades sin repetir y catálogos calculados de solo lectura (API 0.19.0)
+
+Figuraban como pendientes ("Tipo de cambio", "Periodicidad de mantenimiento" y "EquipamientosAirbags / UbicacionesPieza"). Además, al validar el DNI según el tipo de documento (0.18.0) quedó a la vista que asignar una relación por `$ref` no validaba nada: una persona con un número que no es DNI podía pasar a tener tipo DNI.
+
+- **El `$ref` valida la entidad resultante**, como el PATCH (implementación de la regla de abajo): las reglas que dependen de una relación solo se pueden controlar cuando la relación se asigna, porque los cuerpos no llevan relaciones. Si no es válida, 400 con los mensajes y no se asigna nada. Se valida con el validador del tipo real de la entidad (un `Automovil` asignado por la navegación de `Vehiculo` usa el de automóvil).
+- **Tipo de cambio: monedas distintas** (decisión del usuario). Se reactiva la regla, que estaba comentada porque las monedas llegan de a una por `$ref`: se controla cuando están las dos. El coeficiente es "1 de origen = coeficiente de destino", la lectura del nombre.
+- **Periodicidad: la de por defecto no lleva modelo y no hay repetidas** (decisión del usuario): una por repuesto y modelo, y una por defecto por repuesto. La primera es del validador; las de no repetir, de `VerificadorUnicidad`, que suma reglas entre relaciones. Se controlan cuando las relaciones están asignadas. Los datos iniciales cumplen (son 25 por defecto, de repuestos distintos y sin modelo). En una base con repetidas de antes, el cálculo sigue usando la de menor Id.
+- **Airbags y ubicaciones de pieza, solo lectura** (decisión del usuario): el Id sale de los datos y la base trae todas las combinaciones, así que crear, modificar o borrar no tiene sentido (modificar sería convertirlo en otra combinación). La matriz de acceso no le da la escritura a ningún rol (403), y el contrato publica `x-simaveh-roles: []`, así que el front no ofrece esas acciones. Se siguen asignando a los modelos y las piezas.
+
+## 2026-12-26 — Datos limpios: recorte, formatos, teléfono como texto y sin duplicados (API 0.18.0)
+
+Figuraban como pendientes ("Duplicados", "Formatos", "Teléfono como entero", "Textos con solo espacios" y "Códigos postales"): un texto con solo espacios pasaba como obligatorio, se podían repetir nombres, documentos y patentes, no se validaba ningún formato, el teléfono era un entero, y el CPA era obligatorio aunque las localidades iniciales no lo tenían.
+
+- **Recortar al recibir** (decisión del usuario): la API recorta los textos del cuerpo antes de validar y guardar, así que "   " llega vacío y se rechaza. Se descartó una regla "no solo espacios" en cada validador: guardaría igual los espacios de más, y el control de duplicados tendría que ignorarlos.
+- **No se repiten** (decisión del usuario), sin distinguir mayúsculas: los nombres de los catálogos (marcas, países, monedas, categorías de marca y tipos), los de provincias, partidos, localidades y grupos de modelo dentro de su padre, el documento (tipo y número), la patente y el número de chasis. El documento se controla entre los usuarios y entre los reparadores por separado: un reparador puede ser también usuario (supuesto del implementador, a confirmar).
+- **El control es de la API, no de la base**: lo hace `VerificadorUnicidad` al guardar, así que cubre altas, ediciones, altas desde el padre y `$ref`, y responde 400 con un mensaje que nombra el dato. No hay índices únicos: una base con duplicados no podría migrar. Por lo mismo, una edición que no toca el dato no se controla. Se compara con los datos de todos los usuarios: una patente repetida se rechaza aunque el auto sea de otro, y el mensaje solo dice que existe.
+- **Formatos** (decisión del usuario): patente argentina vieja, Mercosur o uruguaya; código postal CPA o de 4 o 5 dígitos, y **opcional** (las localidades iniciales no lo tienen); código de moneda ISO de tres letras; DNI de 7 u 8 dígitos (los demás tipos de documento, libres). La patente, el código postal y el de moneda se guardan en mayúsculas. El contrato publica los formatos como `pattern`, con el mensaje de la API.
+- **El teléfono pasa a texto** (decisión del usuario): `+` opcional, dígitos y espacios o guiones, hasta 20 caracteres. La migración convierte los números cargados.
+- **Los datos iniciales cumplen las reglas**: tenían 2 marcas repetidas con otras mayúsculas y 10 localidades repetidas en el mismo partido. Se quitan, y lo que las referencie pasa a la fila que queda (decisión del usuario, en lugar de dejarlas como excepción).
+
+## 2026-12-26 — Algo referenciado no se borra, y el 409 dice qué lo bloquea (API 0.17.0)
+
+Figuraba como pendiente ("Borrado de entidades referenciadas"): no había regla para borrar algo que otras entidades referencian. Las relaciones 1:N usaban la regla por defecto de EF (`ClientSetNull`). Si los dependientes no estaban cargados, la base rechazaba el borrado con un 409 genérico. Si alguno estaba cargado (lazy loading), EF le ponía la referencia en nulo antes de borrar y quedaba huérfano, por ejemplo provincias sin país. Al relevarlo apareció otro caso: borrar un Usuario vinculado a una cuenta dejaba la cuenta apuntando a un Usuario inexistente, porque la cuenta está en el contexto de Identity, sin clave foránea.
+
+- **Rechazar siempre** (decisión del usuario): ni cascada ni nulos en las relaciones 1:N. Para borrar hay que quitar o reasignar antes lo relacionado. Se descartó la cascada en los datos propios (borrar un automóvil con todo su historial) y en los catálogos (un país con sus provincias, partidos y localidades): se pierden datos con un solo clic. Los vínculos N:M se siguen quitando solos, porque no dejan huérfanos.
+- **El 409 dice qué lo bloquea** (decisión del usuario): "No se puede borrar porque está relacionado con: grupos de modelo, neumáticos. ...". La API lo verifica antes de borrar, a partir de las relaciones del modelo de EF. Así el resultado no depende de lo que esté cargado y se puede probar sin la base real. Cuentan también los datos de otros usuarios (solo se nombra el tipo).
+- **Respaldo en EF y en la base**: las relaciones 1:N pasan a `ClientNoAction` (EF no les pone nulo a los dependientes cargados) y las claves foráneas siguen en `NO ACTION`. El esquema no cambia y no hace falta migración.
+
 ## 2026-12-20 — Un solo formato de error: la lista de mensajes (API 0.16.0)
 
 Figuraba como pendiente ("Formato del 400"): el contrato declaraba el 400 como `string[]`, pero en las rutas OData el formateador de OData lo envolvía en `{ "@odata.context": ..., "value": [...] }`. Fuera de OData (`/auth`), el 409 y el 500 ya eran la lista simple, así que el front aceptaba las dos formas. Al relevarlo aparecieron dos casos más: el 400 de un enlace de `$ref` inválido llegaba sin cuerpo, y el de una opción de consulta inválida (`$filter`, `$top`) llegaba como error de OData con el tipo de excepción y el **stack trace**, también en producción.
@@ -169,7 +228,7 @@ En la revisión general aparecieron tres defectos, que se corrigen, y cuatro mej
 ## 2019–2020 — Diseño original
 
 - **API OData** sobre ASP.NET Core, con un controller genérico por entidad.
-- **Relaciones por `$ref`**: los cuerpos de alta y modificación no llevan relaciones (2019-02-04). Por eso las validaciones de relaciones obligatorias se dejaron comentadas *"hasta poder ingresarlos en un único request"*.
+- **Relaciones por `$ref`**: los cuerpos de alta y modificación no llevan relaciones (2019-02-04). Desde la 0.20.0 las relaciones simples van también en el cuerpo, como enlaces (decisión del 2026-12-26). Por eso las validaciones de relaciones obligatorias se dejaron comentadas *"hasta poder ingresarlos en un único request"*.
 - **Claves calculadas** para `UbicacionPieza` (2019-01-31) y `EquipamientoAirbags`: el Id describe la combinación.
 - **Moneda con el código ISO como clave.**
 - **Límite de resultados desde el servidor** (2019-01-29): las colecciones paginan de a 25.
