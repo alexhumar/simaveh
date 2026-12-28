@@ -4,6 +4,17 @@ Registro de las decisiones de diseño y de negocio, con su motivo. Las más nuev
 
 Formato: **fecha — decisión**. Contexto, alternativa elegida y motivo. "Usuario" en el sentido de *quien decide* es el responsable del proyecto.
 
+## 2026-12-28 — Instalación local con Docker (API 0.23.0)
+
+El usuario quiere usar SiMaVeh como una aplicación de su PC: prenderla y tenerla disponible, sin levantar los proyectos de desarrollo.
+
+- **Docker** (decisión del usuario): todo queda encapsulado, separado de desarrollo y portable a otro equipo. La alternativa era un servicio de Windows con PostgreSQL instalado, que consume menos y arranca sin iniciar sesión. Se aceptó que SiMaVeh dependa de Docker Desktop y esté disponible recién al entrar a Windows.
+- **La API sirve el front**: un solo contenedor y un solo origen, sin CORS ni un proxy inverso que configurar.
+- **Base limpia** (decisión del usuario): datos iniciales y cuenta de administrador, sin copiar la base de desarrollo.
+- **Ventana propia** (decisión del usuario): un ícono que abre Edge en modo aplicación.
+- **Se instala lo commiteado en `main`**, no la carpeta de trabajo: un cambio a medias no llega a los datos reales.
+- **Backup diario en una carpeta local**: la necesidad es poco probable, pero el historial no se puede reconstruir. No va a OneDrive por defecto, porque subiría los datos a la nube sin haberlo decidido.
+
 ## 2026-12-28 — Operación configurable (API 0.22.0)
 
 Figuraban como pendientes: las rutas de log eran fijas de Windows, y no había CORS ni manera de tomar la IP real del cliente detrás de un proxy. El usuario eligió que se configuren (2026-12-26); el hosting y los certificados siguen sin definir.

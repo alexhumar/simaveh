@@ -1,0 +1,73 @@
+# SiMaVeh instalado en la PC. Lo usa instalar.ps1, que lo copia a la carpeta de instalacion junto con el .env.
+# Es independiente de la base de desarrollo (../compose.yaml) y de la suite e2e: otro proyecto, volumen y puerto.
+name: simaveh-app
+
+x-registro: &registro
+  driver: json-file
+  options: { max-size: 5m, max-file: "3" }
+
+services:
+  app:
+    image: simaveh-app:${VERSION:?}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      AllowedHosts: localhost;127.0.0.1
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=simaveh;Username=simaveh;Password=${POSTGRES_PASSWORD:?}
+      Jwt__Clave: ${JWT_CLAVE:?}
+      # Los proximos mantenimientos se calculan con la fecha local; sin esto, el contenedor usa UTC.
+      TZ: ${ZONA_HORARIA:-America/Argentina/Buenos_Aires}
+    ports:
+      # Solo desde esta PC, no desde la red.
+      - "127.0.0.1:${PUERTO:?}:8080"
+    volumes:
+      - logs:/app/logs
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *registro
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: simaveh
+      POSTGRES_USER: simaveh
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      # Desde la imagen 18 los datos van en un subdirectorio por version: se monta la carpeta padre.
+      - datos:/var/lib/postgresql
+    healthcheck:
+      # Por TCP: durante la creacion inicial de la base, PostgreSQL solo atiende por socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U simaveh -d simaveh"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    logging: *registro
+
+  # Copia diaria de la base a una carpeta de Windows (ver datos.sh).
+  backup:
+    image: postgres:18
+    init: true
+    entrypoint: ["sh", "/datos.sh"]
+    command: ["diario"]
+    environment:
+      PGHOST: postgres
+      PGUSER: simaveh
+      PGDATABASE: simaveh
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      TZ: ${ZONA_HORARIA:-America/Argentina/Buenos_Aires}
+    volumes:
+      - ./datos.sh:/datos.sh:ro
+      - ${CARPETA_BACKUPS:-./backups}:/backups
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *registro
+
+volumes:
+  # Externo: lo crea instalar.ps1, y ni "docker compose down -v" lo borra.
+  datos:
+    name: simaveh-app-datos
+    external: true
+  logs:
+    name: simaveh-app-logs

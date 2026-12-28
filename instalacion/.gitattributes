@@ -1,0 +1,2 @@
+# Se ejecuta dentro de un contenedor Linux: siempre con LF, tambien en Windows.
+*.sh text eol=lf

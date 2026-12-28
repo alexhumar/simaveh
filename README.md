@@ -15,6 +15,11 @@ La especificacion funcional del sistema (dominio, reglas, endpoints, seguridad, 
 - Datos de ejemplo (opcional): `Documentation/Scripts/SMV - Script Post DataSeed.sql`, sobre una base recien creada (instrucciones en el propio script).
 - Al ejecutarse la solucion se generaran las tablas del modelo de datos y se inicializaran las tablas "fixture" con los datos necesarios para comenzar a utilizar la API.
 
+## Instalar en la PC:
+Para usar SiMaVeh como una aplicacion, sin levantar los proyectos de desarrollo. Requiere Docker Desktop, y `simaveh-ui` clonado al lado de este repositorio.
+- Instalar o actualizar: `powershell -ExecutionPolicy Bypass -File instalacion\instalar.ps1`. Instala lo commiteado en `main` y crea el icono "SiMaVeh" en el escritorio y el menu Inicio.
+- Datos, backups y restauracion: [specs/08](specs/08-persistencia-y-operacion.md).
+
 ## Contrato de la API:
 Con la API en ejecucion (por defecto en https://localhost:5001):
 - `/openapi.json` y `/openapi.yaml`: contrato OpenAPI 3.0 con todas las operaciones que la API atiende. Sirve para generar clientes y tipos para un frontend (por ejemplo con openapi-typescript, orval o NSwag).
